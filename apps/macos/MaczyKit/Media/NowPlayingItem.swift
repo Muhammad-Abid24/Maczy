@@ -9,6 +9,9 @@ public struct NowPlayingItem: Sendable, Equatable {
     public let duration: TimeInterval?
     public let elapsedTime: TimeInterval?
     public let artworkIconName: String
+    public let artworkData: Data?
+    public let artworkURL: URL?
+    public let sourceBundleIdentifier: String?
 
     public init(
         title: String,
@@ -17,7 +20,10 @@ public struct NowPlayingItem: Sendable, Equatable {
         isPlaying: Bool = false,
         duration: TimeInterval? = nil,
         elapsedTime: TimeInterval? = nil,
-        artworkIconName: String = "music.note"
+        artworkIconName: String = "music.note",
+        artworkData: Data? = nil,
+        artworkURL: URL? = nil,
+        sourceBundleIdentifier: String? = nil
     ) {
         self.title = title
         self.artist = artist
@@ -26,6 +32,9 @@ public struct NowPlayingItem: Sendable, Equatable {
         self.duration = duration
         self.elapsedTime = elapsedTime
         self.artworkIconName = artworkIconName
+        self.artworkData = artworkData
+        self.artworkURL = artworkURL
+        self.sourceBundleIdentifier = sourceBundleIdentifier
     }
 
     /// Empty idle track when no media is currently playing.
@@ -63,6 +72,16 @@ public struct NowPlayingItem: Sendable, Equatable {
         return String(format: "%d:%02d", minutes, seconds)
     }
 
+    /// Formatted remaining time string (e.g. "-10:36").
+    public var formattedRemaining: String {
+        guard let dur = duration, dur > 0 else { return "--:--" }
+        let elapsed = max(0, elapsedTime ?? 0)
+        let remaining = max(0, Int(dur - elapsed))
+        let minutes = remaining / 60
+        let seconds = remaining % 60
+        return String(format: "-%d:%02d", minutes, seconds)
+    }
+
     /// Returns a copy of the item with the updated playback state.
     public func withPlaying(_ isPlaying: Bool) -> NowPlayingItem {
         NowPlayingItem(
@@ -72,7 +91,10 @@ public struct NowPlayingItem: Sendable, Equatable {
             isPlaying: isPlaying,
             duration: duration,
             elapsedTime: elapsedTime,
-            artworkIconName: artworkIconName
+            artworkIconName: artworkIconName,
+            artworkData: artworkData,
+            artworkURL: artworkURL,
+            sourceBundleIdentifier: sourceBundleIdentifier
         )
     }
 }

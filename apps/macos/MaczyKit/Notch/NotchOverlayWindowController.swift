@@ -307,7 +307,7 @@ public final class NotchOverlayWindowController {
         let activeMedia = isMediaActive ?? MediaHUDCoordinator.shared.isMediaActive
         var targetHeight: CGFloat = max(profile.expandedSize.height, 195.0)
         if activeMedia {
-            targetHeight += 82.0
+            targetHeight += 126.0
         }
         if TWSNotchCoordinator.shared.activeConnectionToast != nil {
             targetHeight += 70.0
@@ -414,6 +414,11 @@ public final class NotchOverlayWindowController {
 /// which reads raw screen coordinates against the physical notch rect — this avoids false triggers
 /// from NSHostingView's own internal SwiftUI tracking areas that cover the full canvas bounds.
 final class NotchHostingView<Content: View>: NSHostingView<Content> {
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        // Essential for non-activating NSPanel so buttons respond on the very first click
+        return true
+    }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let coordinator = NotchCoordinator.shared

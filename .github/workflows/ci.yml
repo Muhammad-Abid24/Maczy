@@ -2,12 +2,12 @@ name: Maczy CI
 
 on:
   push:
-    branches: [ main, "feat/**", "fix/**" ]
+    branches: [ main ]
   pull_request:
     branches: [ main ]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -20,7 +20,7 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Install Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -28,8 +28,8 @@ jobs:
           targets: aarch64-apple-darwin
           components: rustfmt, clippy
 
-      - name: Cache Cargo Dependencies
-        uses: actions/cache@v6
+      - name: Cache Cargo & SwiftPM Dependencies
+        uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/bin/
@@ -37,9 +37,10 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+            .build/
+          key: ${{ runner.os }}-build-${{ hashFiles('**/Cargo.lock', 'Package.swift') }}
           restore-keys: |
-            ${{ runner.os }}-cargo-
+            ${{ runner.os }}-build-
 
       - name: Verify Environment
         run: |
@@ -73,7 +74,7 @@ jobs:
 
       - name: Upload Test Logs on Failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: swift-test-log
           path: test.log

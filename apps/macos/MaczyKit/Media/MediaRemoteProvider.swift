@@ -9,6 +9,9 @@ public protocol MediaRemoteProviderProtocol: Sendable {
     func togglePlayPause() async
     func nextTrack() async
     func previousTrack() async
+    func seekForward(seconds: TimeInterval) async
+    func seekBackward(seconds: TimeInterval) async
+    func seek(to position: TimeInterval) async
 }
 
 /// Native macOS provider querying active players (Music, Spotify, browsers) asynchronously.
@@ -33,6 +36,11 @@ public struct NativeMediaRemoteProvider: MediaRemoteProviderProtocol {
         // 1. Direct MediaRemote query (fastest, supports YouTube in browsers, Music, Spotify)
         if let remoteTrack = await queryMediaRemote() {
             return remoteTrack
+        }
+
+        // 1b. Persistent Apple-signed MediaRemote bridge (macOS 15.4+ / 26)
+        if let bridgedTrack = await MediaRemoteBridge.shared.fetchNowPlaying() {
+            return bridgedTrack
         }
 
         // 2. Check if Apple Music is running
@@ -97,11 +105,18 @@ public struct NativeMediaRemoteProvider: MediaRemoteProviderProtocol {
                 let artist = info["kMRMediaRemoteNowPlayingInfoArtist"] as? String ?? "Media"
                 let album = info["kMRMediaRemoteNowPlayingInfoAlbum"] as? String
                 let duration = info["kMRMediaRemoteNowPlayingInfoDuration"] as? Double
-                let elapsed = info["kMRMediaRemoteNowPlayingInfoElapsedTime"] as? Double
+                let rawElapsed = info["kMRMediaRemoteNowPlayingInfoElapsedTime"] as? Double
+                let timestamp = info["kMRMediaRemoteNowPlayingInfoTimestamp"] as? Date
+                let artworkData = info["kMRMediaRemoteNowPlayingInfoArtworkData"] as? Data
                 let rate = info["kMRMediaRemoteNowPlayingInfoPlaybackRate"] as? Double ?? (info["kMRMediaRemoteNowPlayingInfoPlaybackRate"] as? Int).map(Double.init) ?? 0.0
                 var isPlaying = (rate > 0.01)
                 if !appPlaying {
                     isPlaying = false
+                }
+
+                var elapsed = rawElapsed
+                if let base = rawElapsed, isPlaying, let ts = timestamp {
+                    elapsed = base + max(0, Date().timeIntervalSince(ts)) * rate
                 }
 
                 var icon = "play.rectangle.fill"
@@ -120,7 +135,8 @@ public struct NativeMediaRemoteProvider: MediaRemoteProviderProtocol {
                     isPlaying: isPlaying,
                     duration: duration,
                     elapsedTime: elapsed,
-                    artworkIconName: icon
+                    artworkIconName: icon,
+                    artworkData: artworkData
                 )
                 continuation.resume(returning: item)
             }
@@ -142,6 +158,8 @@ public struct NativeMediaRemoteProvider: MediaRemoteProviderProtocol {
             _ = await runAppleScript("tell application \"Music\" to pause")
         } else if isAppRunning(bundleId: "com.spotify.client") {
             _ = await runAppleScript("tell application \"Spotify\" to pause")
+        } else if await MediaRemoteBridge.shared.pause() {
+            return
         } else {
             Self.sendSystemMediaKey(key: 16) // NX_KEYTYPE_PLAY
         }
@@ -175,6 +193,68 @@ public struct NativeMediaRemoteProvider: MediaRemoteProviderProtocol {
         } else {
             Self.sendSystemMediaKey(key: 20) // NX_KEYTYPE_REWIND
         }
+    }
+
+    public func seekForward(seconds: TimeInterval = 15) async {
+        let delta = max(1, Int(seconds))
+        if isAppRunning(bundleId: "com.apple.Music") {
+            _ = await runAppleScript("tell application \"Music\" to set player position to (player position + \(delta))")
+        } else if isAppRunning(bundleId: "com.spotify.client") {
+            _ = await runAppleScript("tell application \"Spotify\" to set player position to (player position + \(delta))")
+        } else if await MediaRemoteBridge.shared.skip(seconds: seconds) {
+            return
+        } else if !Self.sendMediaRemoteSkipCommand(forward: true, interval: seconds) {
+            Self.sendSystemMediaKey(key: 19) // NX_KEYTYPE_FAST
+        }
+    }
+
+    public func seekBackward(seconds: TimeInterval = 15) async {
+        let delta = max(1, Int(seconds))
+        if isAppRunning(bundleId: "com.apple.Music") {
+            _ = await runAppleScript("tell application \"Music\" to set player position to (max of {0, (player position - \(delta))})")
+        } else if isAppRunning(bundleId: "com.spotify.client") {
+            _ = await runAppleScript("tell application \"Spotify\" to set player position to (max of {0, (player position - \(delta))})")
+        } else if await MediaRemoteBridge.shared.skip(seconds: -seconds) {
+            return
+        } else if !Self.sendMediaRemoteSkipCommand(forward: false, interval: seconds) {
+            Self.sendSystemMediaKey(key: 20) // NX_KEYTYPE_REWIND
+        }
+    }
+
+    public func seek(to position: TimeInterval) async {
+        let target = max(0, position)
+        if isAppRunning(bundleId: "com.apple.Music") {
+            _ = await runAppleScript("tell application \"Music\" to set player position to \(target)")
+        } else if isAppRunning(bundleId: "com.spotify.client") {
+            _ = await runAppleScript("tell application \"Spotify\" to set player position to \(target)")
+        } else if await MediaRemoteBridge.shared.seek(to: target) {
+            return
+        } else {
+            _ = Self.sendMediaRemoteSetElapsedTime(target)
+        }
+    }
+
+    private static func sendMediaRemoteSetElapsedTime(_ position: TimeInterval) -> Bool {
+        guard let handle = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_LAZY),
+              let sym = dlsym(handle, "MRMediaRemoteSetElapsedTime") else {
+            return false
+        }
+        typealias MRSetElapsedFunc = @convention(c) (Double) -> Bool
+        let fn = unsafeBitCast(sym, to: MRSetElapsedFunc.self)
+        return fn(position)
+    }
+
+    private static func sendMediaRemoteSkipCommand(forward: Bool, interval: TimeInterval) -> Bool {
+        guard let handle = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_LAZY),
+              let sym = dlsym(handle, "MRMediaRemoteSendCommand") else {
+            return false
+        }
+        typealias MRSendCommandFunc = @convention(c) (UInt32, [String: Any]?) -> Bool
+        let sendCommand = unsafeBitCast(sym, to: MRSendCommandFunc.self)
+        // kMRSkipForward = 17, kMRSkipBackward = 18
+        let command: UInt32 = forward ? 17 : 18
+        let options: [String: Any] = ["kMRMediaRemoteOptionSkipInterval": interval]
+        return sendCommand(command, options)
     }
 
     /// Dispatches hardware system media keys universally recognized by macOS across all apps and browsers.
@@ -260,6 +340,9 @@ public struct NativeMediaRemoteProvider: MediaRemoteProviderProtocol {
         let rawTitle = parts[0].trimmingCharacters(in: .whitespacesAndNewlines)
         guard !rawTitle.isEmpty else { return nil }
 
+        let tabURLString = parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        let artworkURL = Self.youtubeThumbnailURL(from: tabURLString)
+
         let parsed = parseBrowserMediaTitle(rawTitle, browserName: browserName)
         let isPlaying = await Self.checkIsApplicationPlaying()
 
@@ -270,8 +353,28 @@ public struct NativeMediaRemoteProvider: MediaRemoteProviderProtocol {
             isPlaying: isPlaying,
             duration: nil,
             elapsedTime: nil,
-            artworkIconName: parsed.icon
+            artworkIconName: parsed.icon,
+            artworkURL: artworkURL,
+            sourceBundleIdentifier: bundleId
         )
+    }
+
+    private static func youtubeThumbnailURL(from urlString: String) -> URL? {
+        guard let url = URL(string: urlString),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return nil
+        }
+        if let videoId = components.queryItems?.first(where: { $0.name == "v" })?.value,
+           !videoId.isEmpty {
+            return URL(string: "https://i.ytimg.com/vi/\(videoId)/hqdefault.jpg")
+        }
+        if url.host?.contains("youtu.be") == true {
+            let videoId = url.lastPathComponent
+            if !videoId.isEmpty {
+                return URL(string: "https://i.ytimg.com/vi/\(videoId)/hqdefault.jpg")
+            }
+        }
+        return nil
     }
 
     private func parseBrowserMediaTitle(_ rawTitle: String, browserName: String) -> (title: String, artist: String, icon: String) {
@@ -327,7 +430,7 @@ public struct NativeMediaRemoteProvider: MediaRemoteProviderProtocol {
         end tell
         """
         guard let output = await runAppleScript(script), !output.isEmpty else { return nil }
-        return parsePlayerOutput(output, defaultIcon: "music.note")
+        return parsePlayerOutput(output, defaultIcon: "music.note", bundleId: "com.apple.Music")
     }
 
     private func querySpotifyPlayer() async -> NowPlayingItem? {
@@ -340,15 +443,16 @@ public struct NativeMediaRemoteProvider: MediaRemoteProviderProtocol {
                 set isPlaying to (player state is playing)
                 set trackDuration to (duration of current track) / 1000
                 set trackPosition to player position
-                return trackName & "|||" & artistName & "|||" & albumName & "|||" & isPlaying & "|||" & trackDuration & "|||" & trackPosition
+                set artUrl to artwork url of current track
+                return trackName & "|||" & artistName & "|||" & albumName & "|||" & isPlaying & "|||" & trackDuration & "|||" & trackPosition & "|||" & artUrl
             end if
         end tell
         """
         guard let output = await runAppleScript(script), !output.isEmpty else { return nil }
-        return parsePlayerOutput(output, defaultIcon: "music.note.list")
+        return parsePlayerOutput(output, defaultIcon: "music.note.list", bundleId: "com.spotify.client")
     }
 
-    private func parsePlayerOutput(_ output: String, defaultIcon: String) -> NowPlayingItem? {
+    private func parsePlayerOutput(_ output: String, defaultIcon: String, bundleId: String) -> NowPlayingItem? {
         let parts = output.components(separatedBy: "|||")
         guard parts.count >= 6 else { return nil }
         let title = parts[0].trimmingCharacters(in: .whitespacesAndNewlines)
@@ -357,6 +461,8 @@ public struct NativeMediaRemoteProvider: MediaRemoteProviderProtocol {
         let isPlaying = parts[3].trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "true"
         let duration = Double(parts[4].trimmingCharacters(in: .whitespacesAndNewlines))
         let position = Double(parts[5].trimmingCharacters(in: .whitespacesAndNewlines))
+        let artURLString = parts.count >= 7 ? parts[6].trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        let artworkURL = artURLString.isEmpty ? nil : URL(string: artURLString)
 
         return NowPlayingItem(
             title: title.isEmpty ? "Unknown Track" : title,
@@ -365,7 +471,9 @@ public struct NativeMediaRemoteProvider: MediaRemoteProviderProtocol {
             isPlaying: isPlaying,
             duration: duration,
             elapsedTime: position,
-            artworkIconName: defaultIcon
+            artworkIconName: defaultIcon,
+            artworkURL: artworkURL,
+            sourceBundleIdentifier: bundleId
         )
     }
 
@@ -455,6 +563,45 @@ public actor MockMediaRemoteProvider: MediaRemoteProviderProtocol {
             isPlaying: true,
             duration: item.duration ?? 200,
             elapsedTime: 0,
+            artworkIconName: item.artworkIconName
+        )
+    }
+
+    public func seekForward(seconds: TimeInterval) async {
+        let nextElapsed = min(item.duration ?? 200, (item.elapsedTime ?? 0) + seconds)
+        item = NowPlayingItem(
+            title: item.title,
+            artist: item.artist,
+            album: item.album,
+            isPlaying: item.isPlaying,
+            duration: item.duration,
+            elapsedTime: nextElapsed,
+            artworkIconName: item.artworkIconName
+        )
+    }
+
+    public func seekBackward(seconds: TimeInterval) async {
+        let nextElapsed = max(0, (item.elapsedTime ?? 0) - seconds)
+        item = NowPlayingItem(
+            title: item.title,
+            artist: item.artist,
+            album: item.album,
+            isPlaying: item.isPlaying,
+            duration: item.duration,
+            elapsedTime: nextElapsed,
+            artworkIconName: item.artworkIconName
+        )
+    }
+
+    public func seek(to position: TimeInterval) async {
+        let clamped = max(0, min(item.duration ?? position, position))
+        item = NowPlayingItem(
+            title: item.title,
+            artist: item.artist,
+            album: item.album,
+            isPlaying: item.isPlaying,
+            duration: item.duration,
+            elapsedTime: clamped,
             artworkIconName: item.artworkIconName
         )
     }

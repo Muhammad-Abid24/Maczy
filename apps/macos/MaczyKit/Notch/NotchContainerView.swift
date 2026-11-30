@@ -347,102 +347,9 @@ public struct NotchContainerView: View {
                 .cornerRadius(10)
             }
 
-            // MARK: - Now Playing Card (Active Media)
+            // MARK: - Now Playing Card (Active Media — Notchy Style)
             if mediaCoordinator.isMediaActive {
-                VStack(spacing: 8) {
-                    HStack(spacing: 12) {
-                        // Artwork Icon Tile
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(MaczyDesignTokens.brandPurple.opacity(0.3))
-                                .frame(width: 36, height: 36)
-                            Image(systemName: mediaCoordinator.currentTrack.artworkIconName)
-                                .foregroundColor(.white)
-                                .font(.system(size: 16))
-                        }
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(mediaCoordinator.currentTrack.title)
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundColor(.white)
-                                .lineLimit(1)
-                            Text(mediaCoordinator.currentTrack.artist)
-                                .font(.system(size: 10))
-                                .foregroundColor(.white.opacity(0.7))
-                                .lineLimit(1)
-                        }
-
-                        Spacer()
-
-                        // Playback Controls
-                        HStack(spacing: 12) {
-                            Button(action: { mediaCoordinator.previousTrack() }) {
-                                Image(systemName: "backward.fill")
-                                    .font(.system(size: 12))
-                                    .foregroundColor(.white.opacity(0.85))
-                            }
-                            .buttonStyle(.plain)
-
-                            Button(action: { mediaCoordinator.togglePlayPause() }) {
-                                Image(systemName: mediaCoordinator.currentTrack.isPlaying ? "pause.fill" : "play.fill")
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundColor(.white)
-                            }
-                            .buttonStyle(.plain)
-
-                            Button(action: { mediaCoordinator.nextTrack() }) {
-                                Image(systemName: "forward.fill")
-                                    .font(.system(size: 12))
-                                    .foregroundColor(.white.opacity(0.85))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-
-                    // Track Progress Bar / Stream Status
-                    if let duration = mediaCoordinator.currentTrack.duration, duration > 0 {
-                        HStack(spacing: 6) {
-                            Text(mediaCoordinator.currentTrack.formattedElapsed)
-                                .font(.system(size: 9, design: .monospaced))
-                                .foregroundColor(.white.opacity(0.5))
-
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    Capsule()
-                                        .fill(Color.white.opacity(0.15))
-                                        .frame(height: 3)
-                                    Capsule()
-                                        .fill(MaczyDesignTokens.brandPurple)
-                                        .frame(width: max(0, geo.size.width * CGFloat(mediaCoordinator.currentTrack.progress)), height: 3)
-                                }
-                                .frame(maxHeight: .infinity, alignment: .center)
-                            }
-                            .frame(height: 10)
-
-                            Text(mediaCoordinator.currentTrack.formattedDuration)
-                                .font(.system(size: 9, design: .monospaced))
-                                .foregroundColor(.white.opacity(0.5))
-                        }
-                    } else {
-                        // Live Audio / Browser Media Stream Status
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(Color(red: 0.85, green: 0.58, blue: 0.38))
-                                .frame(width: 5, height: 5)
-                            Text("Active Stream • \(mediaCoordinator.currentTrack.artist)")
-                                .font(.system(size: 9, weight: .medium))
-                                .foregroundColor(.white.opacity(0.6))
-                                .lineLimit(1)
-                            Spacer()
-                            NowPlayingEqualizerView(isPlaying: mediaCoordinator.isAudioPlaying)
-                                .scaleEffect(0.65)
-                        }
-                        .frame(height: 10)
-                    }
-                }
-                .padding(10)
-                .background(Color.white.opacity(0.06))
-                .cornerRadius(10)
+                NotchyNowPlayingCard(mediaCoordinator: mediaCoordinator)
             }
 
             // MARK: - Live Activities Section (Excludes screen recording which is managed via Quick Action button)
@@ -842,20 +749,32 @@ struct NowPlayingCompactArtworkRing: View {
     }
 }
 
-/// Animated 4-bar equalizer waveform matching user screenshot media_1795551410991_f116f758.png.
+/// Animated 6-bar equalizer waveform matching Notchy aesthetic.
 struct NowPlayingEqualizerView: View {
     let isPlaying: Bool
     @State private var phase: Double = 0.0
 
     private let timer = Timer.publish(every: 0.18, on: .main, in: .common).autoconnect()
 
+    private func barColor(for index: Int) -> Color {
+        let colors: [Color] = [
+            Color(red: 0.85, green: 0.58, blue: 0.38),
+            Color(red: 0.83, green: 0.53, blue: 0.36),
+            Color(red: 0.80, green: 0.47, blue: 0.35),
+            Color(red: 0.77, green: 0.42, blue: 0.35),
+            Color(red: 0.73, green: 0.37, blue: 0.36),
+            Color(red: 0.68, green: 0.33, blue: 0.37)
+        ]
+        return colors[index % colors.count].opacity(isPlaying ? 1.0 : 0.45)
+    }
+
     var body: some View {
-        HStack(alignment: .center, spacing: 3) {
-            ForEach(0..<4, id: \.self) { index in
+        HStack(alignment: .center, spacing: 2.5) {
+            ForEach(0..<6, id: \.self) { index in
                 Capsule()
-                    .fill(Color(red: 0.85, green: 0.58, blue: 0.38).opacity(isPlaying ? 1.0 : 0.45))
+                    .fill(barColor(for: index))
                     .frame(
-                        width: 3.2,
+                        width: 2.8,
                         height: isPlaying ? animatedHeight(for: index) : 3.5
                     )
                     .animation(.easeInOut(duration: 0.18), value: phase)
@@ -872,12 +791,369 @@ struct NowPlayingEqualizerView: View {
 
     private func animatedHeight(for index: Int) -> CGFloat {
         let pattern: [[CGFloat]] = [
-            [7, 15, 11, 16],
-            [12, 8, 17, 10],
-            [16, 14, 9, 13],
-            [9, 17, 13, 7]
+            [6, 13, 17, 11, 15, 8],
+            [11, 8, 13, 18, 9, 14],
+            [15, 16, 9, 12, 17, 7],
+            [8, 12, 16, 8, 11, 15]
         ]
         let step = Int(phase) % pattern.count
         return pattern[step][index]
+    }
+}
+
+/// Notchy-style expanded Now Playing card with artwork + app badge, interactive seekbar, and transport controls.
+private struct NotchyNowPlayingCard: View {
+    @ObservedObject var mediaCoordinator: MediaHUDCoordinator
+    @State private var isDraggingSeekbar: Bool = false
+    @State private var dragProgress: CGFloat = 0.0
+    @State private var isHoveringSeekbar: Bool = false
+    @State private var outputDevices: [AudioOutputDevice] = []
+
+    private var activeOutputIconName: String {
+        outputDevices.first(where: { $0.isDefault })?.iconName ?? "laptopcomputer"
+    }
+
+    private var totalDuration: TimeInterval {
+        mediaCoordinator.currentTrack.duration ?? 0
+    }
+
+    private var hasKnownDuration: Bool {
+        totalDuration > 0
+    }
+
+    private var displayedProgress: CGFloat {
+        if isDraggingSeekbar {
+            return dragProgress
+        }
+        guard totalDuration > 0 else { return 0.0 }
+        return CGFloat(max(0.0, min(1.0, mediaCoordinator.activePlaybackSeconds / totalDuration)))
+    }
+
+    private var displayedElapsedSeconds: TimeInterval {
+        if isDraggingSeekbar && totalDuration > 0 {
+            return TimeInterval(dragProgress) * totalDuration
+        }
+        return mediaCoordinator.activePlaybackSeconds
+    }
+
+    private func formatTime(_ seconds: TimeInterval) -> String {
+        MediaHUDCoordinator.formatTime(seconds)
+    }
+
+    private var formattedDisplayedRemaining: String {
+        guard totalDuration > 0 else { return "--:--" }
+        let remaining = max(0, totalDuration - displayedElapsedSeconds)
+        return "-" + MediaHUDCoordinator.formatTime(remaining)
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            // Top row: Artwork + App Badge, Title & Artist, Equalizer
+            HStack(spacing: 12) {
+                NowPlayingArtworkTile(track: mediaCoordinator.currentTrack)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(mediaCoordinator.currentTrack.title)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    Text(mediaCoordinator.currentTrack.artist)
+                        .font(.system(size: 11.5, weight: .regular))
+                        .foregroundColor(.white.opacity(0.58))
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 8)
+
+                NowPlayingEqualizerView(isPlaying: mediaCoordinator.isAudioPlaying)
+            }
+
+            // Middle row: Elapsed, Interactive Seekbar, Remaining
+            HStack(spacing: 8) {
+                Text(formatTime(displayedElapsedSeconds))
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundColor(.white.opacity(isDraggingSeekbar ? 0.9 : 0.55))
+
+                GeometryReader { geo in
+                    let trackWidth = max(1, geo.size.width)
+                    let barHeight: CGFloat = (isDraggingSeekbar || isHoveringSeekbar) ? 6 : 4
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.white.opacity(0.16))
+                            .frame(height: barHeight)
+
+                        if hasKnownDuration {
+                            let fillWidth = max(0, min(trackWidth, trackWidth * displayedProgress))
+                            Capsule()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [
+                                            Color(red: 0.68, green: 0.44, blue: 0.30),
+                                            Color(red: 0.85, green: 0.58, blue: 0.38)
+                                        ],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                )
+                                .frame(width: max(4, fillWidth), height: barHeight)
+
+                            if isDraggingSeekbar || isHoveringSeekbar {
+                                Circle()
+                                    .fill(Color.white)
+                                    .frame(width: isDraggingSeekbar ? 11 : 9, height: isDraggingSeekbar ? 11 : 9)
+                                    .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                                    .offset(x: max(0, min(trackWidth - 10, fillWidth - 5)))
+                            }
+                        } else {
+                            // Subtle active stream fill when browser/media duration isn't exposed
+                            Capsule()
+                                .fill(Color(red: 0.68, green: 0.44, blue: 0.30).opacity(mediaCoordinator.isAudioPlaying ? 0.85 : 0.4))
+                                .frame(width: trackWidth * 0.35, height: 4)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                    .contentShape(Rectangle())
+                    .onHover { hovering in
+                        isHoveringSeekbar = hovering
+                    }
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                guard hasKnownDuration else { return }
+                                isDraggingSeekbar = true
+                                dragProgress = max(0.0, min(1.0, value.location.x / trackWidth))
+                            }
+                            .onEnded { value in
+                                guard hasKnownDuration else { return }
+                                let finalProgress = max(0.0, min(1.0, value.location.x / trackWidth))
+                                isDraggingSeekbar = false
+                                mediaCoordinator.seek(to: TimeInterval(finalProgress) * totalDuration)
+                            }
+                    )
+                }
+                .frame(height: 16)
+
+                Text(formattedDisplayedRemaining)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundColor(.white.opacity(isDraggingSeekbar ? 0.9 : 0.55))
+            }
+
+            // Bottom row: Menu (...), Transport Controls (15s back, Play/Pause, 15s forward), Output Device Menu
+            HStack {
+                Menu {
+                    Button {
+                        mediaCoordinator.openSoundMixer()
+                    } label: {
+                        Label("Sound Mixer", systemImage: "slider.horizontal.3")
+                    }
+
+                    Divider()
+
+                    Button {
+                        mediaCoordinator.dismissNowPlaying()
+                    } label: {
+                        Label("Dismiss Now Playing", systemImage: "xmark")
+                    }
+                } label: {
+                    ZStack {
+                        Circle()
+                            .fill(Color.white.opacity(0.10))
+                            .frame(width: 28, height: 28)
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.8))
+                    }
+                    .contentShape(Circle())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .frame(width: 28, height: 28)
+
+                Spacer()
+
+                HStack(spacing: 18) {
+                    MediaControlButton(
+                        systemName: "gobackward.15",
+                        fontSize: 17,
+                        foregroundOpacity: 0.88,
+                        hitSize: CGSize(width: 38, height: 36)
+                    ) {
+                        mediaCoordinator.seekBackward(seconds: 15)
+                    }
+
+                    MediaControlButton(
+                        systemName: (mediaCoordinator.isAudioPlaying || mediaCoordinator.currentTrack.isPlaying) ? "pause.fill" : "play.fill",
+                        fontSize: 22,
+                        fontWeight: .bold,
+                        foregroundOpacity: 1.0,
+                        hitSize: CGSize(width: 44, height: 38)
+                    ) {
+                        mediaCoordinator.togglePlayPause()
+                    }
+
+                    MediaControlButton(
+                        systemName: "goforward.15",
+                        fontSize: 17,
+                        foregroundOpacity: 0.88,
+                        hitSize: CGSize(width: 38, height: 36)
+                    ) {
+                        mediaCoordinator.seekForward(seconds: 15)
+                    }
+                }
+
+                Spacer()
+
+                Menu {
+                    ForEach(outputDevices) { device in
+                        Button {
+                            NativeAudioOutputDetector.setDefaultOutputDevice(device.id)
+                            outputDevices = NativeAudioOutputDetector.listOutputDevices()
+                        } label: {
+                            Label(
+                                device.name,
+                                systemImage: device.isDefault ? "checkmark" : device.iconName
+                            )
+                        }
+                    }
+
+                    if !outputDevices.isEmpty {
+                        Divider()
+                    }
+
+                    Button {
+                        mediaCoordinator.openSoundSettings()
+                    } label: {
+                        Label("AirPlay...", systemImage: "airplayaudio")
+                    }
+
+                    Button("Sound Settings...") {
+                        mediaCoordinator.openSoundSettings()
+                    }
+                } label: {
+                    Image(systemName: activeOutputIconName)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundColor(.white.opacity(0.65))
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .frame(width: 28, height: 28)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Color.white.opacity(0.05))
+        .cornerRadius(12)
+        .onAppear {
+            outputDevices = NativeAudioOutputDetector.listOutputDevices()
+        }
+    }
+}
+
+/// 44x44 rounded artwork thumbnail with source application icon badge.
+private struct NowPlayingArtworkTile: View {
+    let track: NowPlayingItem
+
+    private var appIcon: NSImage? {
+        guard let bundleId = track.sourceBundleIdentifier else { return nil }
+        if let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) {
+            return NSWorkspace.shared.icon(forFile: appURL.path)
+        }
+        // Fallback for Chromium PWA sub-bundle IDs (e.g. com.brave.Browser.app.<id>)
+        if let appMarker = bundleId.range(of: ".app.") {
+            let parentId = String(bundleId[..<appMarker.lowerBound])
+            if let parentURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: parentId) {
+                return NSWorkspace.shared.icon(forFile: parentURL.path)
+            }
+        }
+        return nil
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Group {
+                if let data = track.artworkData, let nsImage = NSImage(data: data) {
+                    Image(nsImage: nsImage)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                } else if let url = track.artworkURL {
+                    AsyncImage(url: url) { phase in
+                        switch phase {
+                        case .success(let image):
+                            image
+                                .resizable()
+                                .aspectRatio(contentMode: .fill)
+                        default:
+                            fallbackArtwork
+                        }
+                    }
+                } else {
+                    fallbackArtwork
+                }
+            }
+            .frame(width: 44, height: 44)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            if let icon = appIcon {
+                Image(nsImage: icon)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 17, height: 17)
+                    .clipShape(Circle())
+                    .overlay(
+                        Circle()
+                            .stroke(Color.black, lineWidth: 1.5)
+                    )
+                    .offset(x: 4, y: 4)
+            }
+        }
+        .frame(width: 44, height: 44)
+    }
+
+    private var fallbackArtwork: some View {
+        ZStack {
+            LinearGradient(
+                colors: [
+                    Color(red: 0.25, green: 0.18, blue: 0.24),
+                    Color(red: 0.14, green: 0.12, blue: 0.18)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            Image(systemName: track.artworkIconName)
+                .foregroundColor(.white.opacity(0.9))
+                .font(.system(size: 18))
+        }
+    }
+}
+
+/// Media playback control button with generous hit area and hover feedback.
+private struct MediaControlButton: View {
+    let systemName: String
+    let fontSize: CGFloat
+    var fontWeight: Font.Weight = .regular
+    var foregroundOpacity: Double = 0.85
+    let hitSize: CGSize
+    let action: () -> Void
+
+    @State private var isHovered: Bool = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: fontSize, weight: fontWeight))
+                .foregroundColor(.white.opacity(isHovered ? 1.0 : foregroundOpacity))
+                .frame(width: hitSize.width, height: hitSize.height)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.white.opacity(isHovered ? 0.12 : 0.0))
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            isHovered = hovering
+        }
     }
 }

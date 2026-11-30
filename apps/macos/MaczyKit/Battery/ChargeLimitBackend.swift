@@ -556,41 +556,36 @@ public final class ChargeLimitManager: ObservableObject {
                 }
             }
         } else if snapshot.stateOfCharge == limit {
-            // Try true AC Power Bypass first (adapter ON, charging OFF).
-            // If /charging SMC key is unsupported on this macOS/hardware (e.g. 500 from batt),
-            // fall back to disabling the adapter so the Mac does not keep charging past the limit.
-            let chargingResult = backend.writeCharging(enabled: false, isExplicitlyApproved: isHardwareWriteApproved)
-            if case .success = chargingResult, !(snapshot.isCharging && isAdapterEnabled) {
-                if !isAdapterEnabled {
-                    if case .success = backend.writeAdapter(enabled: true, isExplicitlyApproved: isHardwareWriteApproved) {
-                        isAdapterEnabled = true
-                    }
+            // Force power directly from AC adapter (adapter ON) and inhibit battery charging (charging OFF).
+            if !isAdapterEnabled {
+                if case .success = backend.writeAdapter(enabled: true, isExplicitlyApproved: isHardwareWriteApproved) {
+                    isAdapterEnabled = true
                 }
-                isDischargingToCeiling = false
+            }
+            isDischargingToCeiling = false
+
+            let chargingResult = backend.writeCharging(enabled: false, isExplicitlyApproved: isHardwareWriteApproved)
+            if case .success = chargingResult {
                 isPowerBypassEngaged = true
                 statusMessage = "Power Bypass active at \(limit)% — running directly on AC adapter"
             } else {
                 isPowerBypassEngaged = false
-                if isAdapterEnabled {
-                    if case .success = backend.writeAdapter(enabled: false, isExplicitlyApproved: isHardwareWriteApproved) {
-                        isAdapterEnabled = false
-                        isDischargingToCeiling = false
-                        statusMessage = "Charge limit reached (\(limit)%) — charging paused"
-                    }
-                }
+                statusMessage = "AC adapter active at \(limit)% (update batt daemon to v0.10.0+ to inhibit charging on macOS 26)"
             }
         } else {
-            // Below threshold: ensure adapter & charging are enabled to charge up to threshold.
-            isPowerBypassEngaged = false
-            let resumeThreshold = isAdapterEnabled ? (limit - 1) : max(0, limit - 2)
-            if snapshot.stateOfCharge <= resumeThreshold {
-                if !isAdapterEnabled {
-                    if case .success = backend.writeAdapter(enabled: true, isExplicitlyApproved: isHardwareWriteApproved) {
-                        isAdapterEnabled = true
-                    }
+            // Below threshold: keep adapter ON, and only re-enable charging if below hysteresis (limit - 2)
+            // so Mac doesn't automatically start charging again on minor 1% fluctuations.
+            if !isAdapterEnabled {
+                if case .success = backend.writeAdapter(enabled: true, isExplicitlyApproved: isHardwareWriteApproved) {
+                    isAdapterEnabled = true
                 }
+            }
+            isDischargingToCeiling = false
+
+            let resumeThreshold = isPowerBypassEngaged ? max(0, limit - 2) : (limit - 1)
+            if snapshot.stateOfCharge <= resumeThreshold {
+                isPowerBypassEngaged = false
                 _ = backend.writeCharging(enabled: true, isExplicitlyApproved: isHardwareWriteApproved)
-                isDischargingToCeiling = false
                 statusMessage = "Charging toward \(limit)% ceiling (\(snapshot.stateOfCharge)%)"
             }
         }

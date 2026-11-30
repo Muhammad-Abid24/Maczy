@@ -284,3 +284,116 @@ public final class MockAudioOutputDetector: AudioOutputDetectorProtocol, @unchec
         }
     }
 }
+
+/// Represents a macOS CoreAudio output device for the Audio Activity output switcher.
+public struct AudioOutputDevice: Identifiable, Equatable, Sendable {
+    public let id: AudioDeviceID
+    public let name: String
+    public let isDefault: Bool
+    public let iconName: String
+}
+
+public extension NativeAudioOutputDetector {
+    /// Lists all active CoreAudio output devices and marks the current default output device.
+    static func listOutputDevices() -> [AudioOutputDevice] {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDevices,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size) == noErr,
+              size > 0 else {
+            return []
+        }
+
+        let count = Int(size) / MemoryLayout<AudioDeviceID>.size
+        var deviceIDs = [AudioDeviceID](repeating: 0, count: count)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &deviceIDs) == noErr else {
+            return []
+        }
+
+        var defaultID: AudioDeviceID = 0
+        var defaultSize = UInt32(MemoryLayout<AudioDeviceID>.size)
+        var defaultAddr = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        _ = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &defaultAddr, 0, nil, &defaultSize, &defaultID)
+
+        var devices: [AudioOutputDevice] = []
+        for id in deviceIDs where hasOutputChannels(deviceID: id) {
+            let name = deviceName(deviceID: id) ?? "Audio Output"
+            devices.append(AudioOutputDevice(
+                id: id,
+                name: name,
+                isDefault: id == defaultID,
+                iconName: iconForDeviceName(name)
+            ))
+        }
+        return devices
+    }
+
+    /// Switches the system default CoreAudio output device.
+    @discardableResult
+    static func setDefaultOutputDevice(_ deviceID: AudioDeviceID) -> Bool {
+        var targetID = deviceID
+        let size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyDefaultOutputDevice,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        return AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, size, &targetID) == noErr
+    }
+
+    private static func hasOutputChannels(deviceID: AudioDeviceID) -> Bool {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyStreamConfiguration,
+            mScope: kAudioObjectPropertyScopeOutput,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(deviceID, &address, 0, nil, &size) == noErr,
+              size >= UInt32(MemoryLayout<AudioBufferList>.size) else {
+            return false
+        }
+        let rawBuffer = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment)
+        defer { rawBuffer.deallocate() }
+        guard AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, rawBuffer) == noErr else {
+            return false
+        }
+        let bufferList = UnsafeMutableAudioBufferListPointer(rawBuffer.assumingMemoryBound(to: AudioBufferList.self))
+        return bufferList.reduce(0) { $0 + Int($1.mNumberChannels) } > 0
+    }
+
+    private static func deviceName(deviceID: AudioDeviceID) -> String? {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioObjectPropertyName,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var nameRef: CFString?
+        var size = UInt32(MemoryLayout<CFString?>.size)
+        let status = withUnsafeMutablePointer(to: &nameRef) { ptr in
+            AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, ptr)
+        }
+        guard status == noErr, let cfName = nameRef else { return nil }
+        return cfName as String
+    }
+
+    private static func iconForDeviceName(_ name: String) -> String {
+        let lower = name.lowercased()
+        if lower.contains("airpods") {
+            return "airpodspro"
+        }
+        if lower.contains("headphone") || lower.contains("beats") || lower.contains("ear") {
+            return "headphones"
+        }
+        if lower.contains("macbook") || lower.contains("built-in") || lower.contains("speaker") {
+            return "laptopcomputer"
+        }
+        return "hifispeaker"
+    }
+}

@@ -13,21 +13,27 @@ public final class MediaHUDCoordinator: ObservableObject {
     @Published public private(set) var isAudioPlaying: Bool = false
     @Published public private(set) var activePlaybackSeconds: TimeInterval = 0
 
-    /// Formatted active playback elapsed duration (e.g. "1:24") when total duration is unavailable.
+    /// Formatted active playback elapsed duration (e.g. "1:24" or "1:00:45").
     public var formattedActivePlayback: String {
-        let totalSeconds = max(0, Int(activePlaybackSeconds))
-        let minutes = totalSeconds / 60
-        let seconds = totalSeconds % 60
-        return String(format: "%d:%02d", minutes, seconds)
+        Self.formatTime(activePlaybackSeconds)
     }
 
-    /// Formatted remaining duration (e.g. "-10:36") when total duration is known.
+    /// Formatted remaining duration (e.g. "-9:34" or "-1:02:10") when total duration is known.
     public var formattedRemainingPlayback: String {
         guard let dur = currentTrack.duration, dur > 0 else { return "--:--" }
-        let remaining = max(0, Int(dur - activePlaybackSeconds))
-        let minutes = remaining / 60
-        let seconds = remaining % 60
-        return String(format: "-%d:%02d", minutes, seconds)
+        let remaining = max(0, dur - activePlaybackSeconds)
+        return "-" + Self.formatTime(remaining)
+    }
+
+    public static func formatTime(_ seconds: TimeInterval) -> String {
+        let totalSeconds = max(0, Int(seconds))
+        let hours = totalSeconds / 3600
+        let minutes = (totalSeconds % 3600) / 60
+        let secs = totalSeconds % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, secs)
+        }
+        return String(format: "%d:%02d", minutes, secs)
     }
 
     /// Duration after audio pauses before the activity is dismissed and the notch returns to normal (1 minute).
@@ -43,6 +49,7 @@ public final class MediaHUDCoordinator: ObservableObject {
     private var lastElapsedTickAt: CFAbsoluteTime = 0
     private var toggleSyncTask: Task<Void, Never>? = nil
     private var waitForAudioStopAfterPause: Bool = false
+    private var dismissedTrackTitle: String? = nil
 
     private static var isRunningTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil ||
@@ -77,7 +84,15 @@ public final class MediaHUDCoordinator: ObservableObject {
             guard audioRunning else {
                 genericAudioDetectedAt = nil
                 waitForAudioStopAfterPause = false
+                dismissedTrackTitle = nil
                 return false
+            }
+
+            if let dismissed = dismissedTrackTitle {
+                if track.title == dismissed || track == .idle {
+                    return false
+                }
+                dismissedTrackTitle = nil
             }
 
             // If we have an active track from a player
@@ -315,6 +330,39 @@ public final class MediaHUDCoordinator: ObservableObject {
             try? await Task.sleep(nanoseconds: 350_000_000)
             self.suppressPollUntil = 0
             await self.refreshNowPlaying()
+        }
+    }
+
+    /// Dismisses the active Now Playing card from the notch until audio stops or a new track plays.
+    public func dismissNowPlaying() {
+        pausedDismissalTask?.cancel()
+        pausedDismissalTask = nil
+        toggleSyncTask?.cancel()
+        toggleSyncTask = nil
+        dismissedTrackTitle = currentTrack.title
+        waitForAudioStopAfterPause = true
+        isMediaActive = false
+        isAudioActive = false
+        isAudioPlaying = false
+        currentTrack = .idle
+        activePlaybackSeconds = 0
+        lastElapsedTickAt = 0
+    }
+
+    /// Opens macOS Sound Settings.
+    public func openSoundSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// Opens Audio MIDI Setup (macOS built-in Sound Mixer), falling back to Sound Settings.
+    public func openSoundMixer() {
+        let midiSetupURL = URL(fileURLWithPath: "/System/Applications/Utilities/Audio MIDI Setup.app")
+        if FileManager.default.fileExists(atPath: midiSetupURL.path) {
+            NSWorkspace.shared.open(midiSetupURL)
+        } else {
+            openSoundSettings()
         }
     }
 

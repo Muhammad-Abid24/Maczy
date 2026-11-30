@@ -807,6 +807,11 @@ private struct NotchyNowPlayingCard: View {
     @State private var isDraggingSeekbar: Bool = false
     @State private var dragProgress: CGFloat = 0.0
     @State private var isHoveringSeekbar: Bool = false
+    @State private var outputDevices: [AudioOutputDevice] = []
+
+    private var activeOutputIconName: String {
+        outputDevices.first(where: { $0.isDefault })?.iconName ?? "laptopcomputer"
+    }
 
     private var totalDuration: TimeInterval {
         mediaCoordinator.currentTrack.duration ?? 0
@@ -832,18 +837,13 @@ private struct NotchyNowPlayingCard: View {
     }
 
     private func formatTime(_ seconds: TimeInterval) -> String {
-        let total = max(0, Int(seconds))
-        let minutes = total / 60
-        let secs = total % 60
-        return String(format: "%d:%02d", minutes, secs)
+        MediaHUDCoordinator.formatTime(seconds)
     }
 
     private var formattedDisplayedRemaining: String {
         guard totalDuration > 0 else { return "--:--" }
-        let remaining = max(0, Int(totalDuration - displayedElapsedSeconds))
-        let minutes = remaining / 60
-        let secs = remaining % 60
-        return String(format: "-%d:%02d", minutes, secs)
+        let remaining = max(0, totalDuration - displayedElapsedSeconds)
+        return "-" + MediaHUDCoordinator.formatTime(remaining)
     }
 
     var body: some View {
@@ -938,14 +938,21 @@ private struct NotchyNowPlayingCard: View {
                     .foregroundColor(.white.opacity(isDraggingSeekbar ? 0.9 : 0.55))
             }
 
-            // Bottom row: Menu (...), Transport Controls (15s back, Play/Pause, 15s forward), Output Icon
+            // Bottom row: Menu (...), Transport Controls (15s back, Play/Pause, 15s forward), Output Device Menu
             HStack {
                 Menu {
-                    Button("Previous Track") {
-                        mediaCoordinator.previousTrack()
+                    Button {
+                        mediaCoordinator.openSoundMixer()
+                    } label: {
+                        Label("Sound Mixer", systemImage: "slider.horizontal.3")
                     }
-                    Button("Next Track") {
-                        mediaCoordinator.nextTrack()
+
+                    Divider()
+
+                    Button {
+                        mediaCoordinator.dismissNowPlaying()
+                    } label: {
+                        Label("Dismiss Now Playing", systemImage: "xmark")
                     }
                 } label: {
                     ZStack {
@@ -996,16 +1003,51 @@ private struct NotchyNowPlayingCard: View {
 
                 Spacer()
 
-                Image(systemName: "laptopcomputer")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundColor(.white.opacity(0.55))
-                    .frame(width: 28, height: 28)
+                Menu {
+                    ForEach(outputDevices) { device in
+                        Button {
+                            NativeAudioOutputDetector.setDefaultOutputDevice(device.id)
+                            outputDevices = NativeAudioOutputDetector.listOutputDevices()
+                        } label: {
+                            Label(
+                                device.name,
+                                systemImage: device.isDefault ? "checkmark" : device.iconName
+                            )
+                        }
+                    }
+
+                    if !outputDevices.isEmpty {
+                        Divider()
+                    }
+
+                    Button {
+                        mediaCoordinator.openSoundSettings()
+                    } label: {
+                        Label("AirPlay...", systemImage: "airplayaudio")
+                    }
+
+                    Button("Sound Settings...") {
+                        mediaCoordinator.openSoundSettings()
+                    }
+                } label: {
+                    Image(systemName: activeOutputIconName)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundColor(.white.opacity(0.65))
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .frame(width: 28, height: 28)
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background(Color.white.opacity(0.05))
         .cornerRadius(12)
+        .onAppear {
+            outputDevices = NativeAudioOutputDetector.listOutputDevices()
+        }
     }
 }
 

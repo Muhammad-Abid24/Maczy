@@ -50,6 +50,7 @@ public final class MediaHUDCoordinator: ObservableObject {
     private var toggleSyncTask: Task<Void, Never>? = nil
     private var waitForAudioStopAfterPause: Bool = false
     private var dismissedTrackTitle: String? = nil
+    private var dismissEpoch: UInt64 = 0
 
     private static var isRunningTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil ||
@@ -76,7 +77,11 @@ public final class MediaHUDCoordinator: ObservableObject {
             return
         }
 
+        let epochAtStart = dismissEpoch
         let track = await provider.fetchNowPlaying()
+        if epochAtStart != dismissEpoch {
+            return
+        }
         let audioRunning = audioDetector.isAudioOutputRunning()
 
         let isTrackPlaying: Bool = {
@@ -179,6 +184,7 @@ public final class MediaHUDCoordinator: ObservableObject {
             // Only retain a paused track if audio was already active in the notch or the provider explicitly reports playing.
             // Never activate Audio Activity from idle when no audio is actually playing.
             let existingTrack: NowPlayingItem? = {
+                guard dismissedTrackTitle == nil else { return nil }
                 guard self.isAudioActive || track.isPlaying else { return nil }
                 if track != .idle && track.title != NowPlayingItem.idle.title {
                     return track.withPlaying(false)
@@ -339,8 +345,10 @@ public final class MediaHUDCoordinator: ObservableObject {
         pausedDismissalTask = nil
         toggleSyncTask?.cancel()
         toggleSyncTask = nil
+        dismissEpoch &+= 1
         dismissedTrackTitle = currentTrack.title
         waitForAudioStopAfterPause = true
+        suppressPollUntil = CFAbsoluteTimeGetCurrent() + 0.5
         isMediaActive = false
         isAudioActive = false
         isAudioPlaying = false

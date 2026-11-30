@@ -11,6 +11,7 @@ public protocol MediaRemoteProviderProtocol: Sendable {
     func previousTrack() async
     func seekForward(seconds: TimeInterval) async
     func seekBackward(seconds: TimeInterval) async
+    func seek(to position: TimeInterval) async
 }
 
 /// Native macOS provider querying active players (Music, Spotify, browsers) asynchronously.
@@ -35,6 +36,11 @@ public struct NativeMediaRemoteProvider: MediaRemoteProviderProtocol {
         // 1. Direct MediaRemote query (fastest, supports YouTube in browsers, Music, Spotify)
         if let remoteTrack = await queryMediaRemote() {
             return remoteTrack
+        }
+
+        // 1b. Persistent Apple-signed MediaRemote bridge (macOS 15.4+ / 26)
+        if let bridgedTrack = await MediaRemoteBridge.shared.fetchNowPlaying() {
+            return bridgedTrack
         }
 
         // 2. Check if Apple Music is running
@@ -193,6 +199,8 @@ public struct NativeMediaRemoteProvider: MediaRemoteProviderProtocol {
             _ = await runAppleScript("tell application \"Music\" to set player position to (player position + \(delta))")
         } else if isAppRunning(bundleId: "com.spotify.client") {
             _ = await runAppleScript("tell application \"Spotify\" to set player position to (player position + \(delta))")
+        } else if await MediaRemoteBridge.shared.skip(seconds: seconds) {
+            return
         } else if !Self.sendMediaRemoteSkipCommand(forward: true, interval: seconds) {
             Self.sendSystemMediaKey(key: 19) // NX_KEYTYPE_FAST
         }
@@ -204,9 +212,34 @@ public struct NativeMediaRemoteProvider: MediaRemoteProviderProtocol {
             _ = await runAppleScript("tell application \"Music\" to set player position to (max of {0, (player position - \(delta))})")
         } else if isAppRunning(bundleId: "com.spotify.client") {
             _ = await runAppleScript("tell application \"Spotify\" to set player position to (max of {0, (player position - \(delta))})")
+        } else if await MediaRemoteBridge.shared.skip(seconds: -seconds) {
+            return
         } else if !Self.sendMediaRemoteSkipCommand(forward: false, interval: seconds) {
             Self.sendSystemMediaKey(key: 20) // NX_KEYTYPE_REWIND
         }
+    }
+
+    public func seek(to position: TimeInterval) async {
+        let target = max(0, position)
+        if isAppRunning(bundleId: "com.apple.Music") {
+            _ = await runAppleScript("tell application \"Music\" to set player position to \(target)")
+        } else if isAppRunning(bundleId: "com.spotify.client") {
+            _ = await runAppleScript("tell application \"Spotify\" to set player position to \(target)")
+        } else if await MediaRemoteBridge.shared.seek(to: target) {
+            return
+        } else {
+            _ = Self.sendMediaRemoteSetElapsedTime(target)
+        }
+    }
+
+    private static func sendMediaRemoteSetElapsedTime(_ position: TimeInterval) -> Bool {
+        guard let handle = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_LAZY),
+              let sym = dlsym(handle, "MRMediaRemoteSetElapsedTime") else {
+            return false
+        }
+        typealias MRSetElapsedFunc = @convention(c) (Double) -> Bool
+        let fn = unsafeBitCast(sym, to: MRSetElapsedFunc.self)
+        return fn(position)
     }
 
     private static func sendMediaRemoteSkipCommand(forward: Bool, interval: TimeInterval) -> Bool {
@@ -554,6 +587,19 @@ public actor MockMediaRemoteProvider: MediaRemoteProviderProtocol {
             isPlaying: item.isPlaying,
             duration: item.duration,
             elapsedTime: nextElapsed,
+            artworkIconName: item.artworkIconName
+        )
+    }
+
+    public func seek(to position: TimeInterval) async {
+        let clamped = max(0, min(item.duration ?? position, position))
+        item = NowPlayingItem(
+            title: item.title,
+            artist: item.artist,
+            album: item.album,
+            isPlaying: item.isPlaying,
+            duration: item.duration,
+            elapsedTime: clamped,
             artworkIconName: item.artworkIconName
         )
     }

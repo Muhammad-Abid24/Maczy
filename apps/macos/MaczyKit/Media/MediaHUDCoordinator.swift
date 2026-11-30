@@ -297,9 +297,24 @@ public final class MediaHUDCoordinator: ObservableObject {
     /// Seek backward by the given interval (default 15 seconds).
     public func seekBackward(seconds: TimeInterval = 15) {
         activePlaybackSeconds = max(0, activePlaybackSeconds - seconds)
+        suppressPollUntil = CFAbsoluteTimeGetCurrent() + 0.8
         Task {
             await provider.seekBackward(seconds: seconds)
             await refreshNowPlaying()
+        }
+    }
+
+    /// Seek directly to a specific playback position in seconds (used by interactive seekbar).
+    public func seek(to position: TimeInterval) {
+        let clamped = max(0, min(currentTrack.duration ?? position, position))
+        activePlaybackSeconds = clamped
+        lastElapsedTickAt = isAudioPlaying ? CFAbsoluteTimeGetCurrent() : 0
+        suppressPollUntil = CFAbsoluteTimeGetCurrent() + 0.8
+        Task {
+            await provider.seek(to: clamped)
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            self.suppressPollUntil = 0
+            await self.refreshNowPlaying()
         }
     }
 

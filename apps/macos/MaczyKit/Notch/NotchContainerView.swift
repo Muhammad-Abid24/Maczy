@@ -801,22 +801,49 @@ struct NowPlayingEqualizerView: View {
     }
 }
 
-/// Notchy-style expanded Now Playing card with artwork + app badge, progress bar, and transport controls.
+/// Notchy-style expanded Now Playing card with artwork + app badge, interactive seekbar, and transport controls.
 private struct NotchyNowPlayingCard: View {
     @ObservedObject var mediaCoordinator: MediaHUDCoordinator
+    @State private var isDraggingSeekbar: Bool = false
+    @State private var dragProgress: CGFloat = 0.0
+    @State private var isHoveringSeekbar: Bool = false
 
-    private var hasKnownDuration: Bool {
-        if let dur = mediaCoordinator.currentTrack.duration, dur > 0 {
-            return true
-        }
-        return false
+    private var totalDuration: TimeInterval {
+        mediaCoordinator.currentTrack.duration ?? 0
     }
 
-    private var progressFraction: CGFloat {
-        guard let dur = mediaCoordinator.currentTrack.duration, dur > 0 else {
-            return 0.0
+    private var hasKnownDuration: Bool {
+        totalDuration > 0
+    }
+
+    private var displayedProgress: CGFloat {
+        if isDraggingSeekbar {
+            return dragProgress
         }
-        return CGFloat(max(0.0, min(1.0, mediaCoordinator.activePlaybackSeconds / dur)))
+        guard totalDuration > 0 else { return 0.0 }
+        return CGFloat(max(0.0, min(1.0, mediaCoordinator.activePlaybackSeconds / totalDuration)))
+    }
+
+    private var displayedElapsedSeconds: TimeInterval {
+        if isDraggingSeekbar && totalDuration > 0 {
+            return TimeInterval(dragProgress) * totalDuration
+        }
+        return mediaCoordinator.activePlaybackSeconds
+    }
+
+    private func formatTime(_ seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds))
+        let minutes = total / 60
+        let secs = total % 60
+        return String(format: "%d:%02d", minutes, secs)
+    }
+
+    private var formattedDisplayedRemaining: String {
+        guard totalDuration > 0 else { return "--:--" }
+        let remaining = max(0, Int(totalDuration - displayedElapsedSeconds))
+        let minutes = remaining / 60
+        let secs = remaining % 60
+        return String(format: "-%d:%02d", minutes, secs)
     }
 
     var body: some View {
@@ -841,19 +868,22 @@ private struct NotchyNowPlayingCard: View {
                 NowPlayingEqualizerView(isPlaying: mediaCoordinator.isAudioPlaying)
             }
 
-            // Middle row: Elapsed, Warm Progress Bar, Remaining
+            // Middle row: Elapsed, Interactive Seekbar, Remaining
             HStack(spacing: 8) {
-                Text(mediaCoordinator.formattedActivePlayback)
+                Text(formatTime(displayedElapsedSeconds))
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.55))
+                    .foregroundColor(.white.opacity(isDraggingSeekbar ? 0.9 : 0.55))
 
                 GeometryReader { geo in
+                    let trackWidth = max(1, geo.size.width)
+                    let barHeight: CGFloat = (isDraggingSeekbar || isHoveringSeekbar) ? 6 : 4
                     ZStack(alignment: .leading) {
                         Capsule()
                             .fill(Color.white.opacity(0.16))
-                            .frame(height: 4)
+                            .frame(height: barHeight)
 
                         if hasKnownDuration {
+                            let fillWidth = max(0, min(trackWidth, trackWidth * displayedProgress))
                             Capsule()
                                 .fill(
                                     LinearGradient(
@@ -865,21 +895,47 @@ private struct NotchyNowPlayingCard: View {
                                         endPoint: .trailing
                                     )
                                 )
-                                .frame(width: max(4, geo.size.width * progressFraction), height: 4)
+                                .frame(width: max(4, fillWidth), height: barHeight)
+
+                            if isDraggingSeekbar || isHoveringSeekbar {
+                                Circle()
+                                    .fill(Color.white)
+                                    .frame(width: isDraggingSeekbar ? 11 : 9, height: isDraggingSeekbar ? 11 : 9)
+                                    .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                                    .offset(x: max(0, min(trackWidth - 10, fillWidth - 5)))
+                            }
                         } else {
                             // Subtle active stream fill when browser/media duration isn't exposed
                             Capsule()
                                 .fill(Color(red: 0.68, green: 0.44, blue: 0.30).opacity(mediaCoordinator.isAudioPlaying ? 0.85 : 0.4))
-                                .frame(width: geo.size.width * 0.35, height: 4)
+                                .frame(width: trackWidth * 0.35, height: 4)
                         }
                     }
-                    .frame(maxHeight: .infinity, alignment: .center)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                    .contentShape(Rectangle())
+                    .onHover { hovering in
+                        isHoveringSeekbar = hovering
+                    }
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                guard hasKnownDuration else { return }
+                                isDraggingSeekbar = true
+                                dragProgress = max(0.0, min(1.0, value.location.x / trackWidth))
+                            }
+                            .onEnded { value in
+                                guard hasKnownDuration else { return }
+                                let finalProgress = max(0.0, min(1.0, value.location.x / trackWidth))
+                                isDraggingSeekbar = false
+                                mediaCoordinator.seek(to: TimeInterval(finalProgress) * totalDuration)
+                            }
+                    )
                 }
-                .frame(height: 12)
+                .frame(height: 16)
 
-                Text(hasKnownDuration ? mediaCoordinator.formattedRemainingPlayback : "--:--")
+                Text(formattedDisplayedRemaining)
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.55))
+                    .foregroundColor(.white.opacity(isDraggingSeekbar ? 0.9 : 0.55))
             }
 
             // Bottom row: Menu (...), Transport Controls (15s back, Play/Pause, 15s forward), Output Icon
@@ -958,11 +1014,18 @@ private struct NowPlayingArtworkTile: View {
     let track: NowPlayingItem
 
     private var appIcon: NSImage? {
-        guard let bundleId = track.sourceBundleIdentifier,
-              let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) else {
-            return nil
+        guard let bundleId = track.sourceBundleIdentifier else { return nil }
+        if let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) {
+            return NSWorkspace.shared.icon(forFile: appURL.path)
         }
-        return NSWorkspace.shared.icon(forFile: appURL.path)
+        // Fallback for Chromium PWA sub-bundle IDs (e.g. com.brave.Browser.app.<id>)
+        if let appMarker = bundleId.range(of: ".app.") {
+            let parentId = String(bundleId[..<appMarker.lowerBound])
+            if let parentURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: parentId) {
+                return NSWorkspace.shared.icon(forFile: parentURL.path)
+            }
+        }
+        return nil
     }
 
     var body: some View {

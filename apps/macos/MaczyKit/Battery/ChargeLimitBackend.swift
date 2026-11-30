@@ -325,6 +325,7 @@ public final class MockChargeLimitBackend: ChargeLimitBackendProtocol, @unchecke
     public var simulatedAdapterEnabled: Bool = true
     public var adapterWriteCount: Int = 0
     public var simulatedChargingEnabled: Bool = true
+    public var failChargingWrites: Bool = false
 
     public init(
         isSupported: Bool = true,
@@ -399,6 +400,9 @@ public final class MockChargeLimitBackend: ChargeLimitBackendProtocol, @unchecke
         }
         guard isDaemonAvailable else {
             return .failure(.daemonUnavailable("Mock daemon unavailable"))
+        }
+        if failChargingWrites {
+            return .failure(.writeFailed("Charging SMC key unavailable"))
         }
         simulatedChargingEnabled = enabled
         return .success(enabled)
@@ -552,16 +556,29 @@ public final class ChargeLimitManager: ObservableObject {
                 }
             }
         } else if snapshot.stateOfCharge == limit {
-            // Battery reached exact threshold: engage AC Power Bypass (draw from adapter, stop battery charge).
-            if !isAdapterEnabled {
-                if case .success = backend.writeAdapter(enabled: true, isExplicitlyApproved: isHardwareWriteApproved) {
-                    isAdapterEnabled = true
+            // Try true AC Power Bypass first (adapter ON, charging OFF).
+            // If /charging SMC key is unsupported on this macOS/hardware (e.g. 500 from batt),
+            // fall back to disabling the adapter so the Mac does not keep charging past the limit.
+            let chargingResult = backend.writeCharging(enabled: false, isExplicitlyApproved: isHardwareWriteApproved)
+            if case .success = chargingResult, !(snapshot.isCharging && isAdapterEnabled) {
+                if !isAdapterEnabled {
+                    if case .success = backend.writeAdapter(enabled: true, isExplicitlyApproved: isHardwareWriteApproved) {
+                        isAdapterEnabled = true
+                    }
+                }
+                isDischargingToCeiling = false
+                isPowerBypassEngaged = true
+                statusMessage = "Power Bypass active at \(limit)% — running directly on AC adapter"
+            } else {
+                isPowerBypassEngaged = false
+                if isAdapterEnabled {
+                    if case .success = backend.writeAdapter(enabled: false, isExplicitlyApproved: isHardwareWriteApproved) {
+                        isAdapterEnabled = false
+                        isDischargingToCeiling = false
+                        statusMessage = "Charge limit reached (\(limit)%) — charging paused"
+                    }
                 }
             }
-            _ = backend.writeCharging(enabled: false, isExplicitlyApproved: isHardwareWriteApproved)
-            isDischargingToCeiling = false
-            isPowerBypassEngaged = true
-            statusMessage = "Power Bypass active at \(limit)% — running directly on AC adapter"
         } else {
             // Below threshold: ensure adapter & charging are enabled to charge up to threshold.
             isPowerBypassEngaged = false

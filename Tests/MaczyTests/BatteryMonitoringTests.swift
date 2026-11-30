@@ -487,4 +487,38 @@ final class BatteryMonitoringTests: XCTestCase {
 
         defaults.removePersistentDomain(forName: suiteName)
     }
+
+    @MainActor
+    func testEnforceChargeLimitFallsBackToAdapterDisableWhenChargingKeyFails() {
+        let suiteName = "com.maczy.test.fallback.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let mockBackend = MockChargeLimitBackend(isSupported: true, isDaemonAvailable: true)
+        mockBackend.failChargingWrites = true
+        let manager = ChargeLimitManager(backend: mockBackend, userDefaults: defaults, initiallyApproved: true)
+
+        _ = manager.setChargeLimit(95)
+
+        let at95Charging = BatterySnapshot(
+            isBatteryPresent: true,
+            stateOfCharge: 95,
+            powerSource: .acPower,
+            chargingState: .charging
+        )
+        manager.enforceChargeLimit(snapshot: at95Charging)
+        XCTAssertFalse(manager.isAdapterEnabled)
+        XCTAssertFalse(mockBackend.simulatedAdapterEnabled)
+        XCTAssertFalse(manager.isPowerBypassEngaged)
+
+        let at93Discharging = BatterySnapshot(
+            isBatteryPresent: true,
+            stateOfCharge: 93,
+            powerSource: .battery,
+            chargingState: .discharging
+        )
+        manager.enforceChargeLimit(snapshot: at93Discharging)
+        XCTAssertTrue(manager.isAdapterEnabled)
+        XCTAssertTrue(mockBackend.simulatedAdapterEnabled)
+
+        defaults.removePersistentDomain(forName: suiteName)
+    }
 }

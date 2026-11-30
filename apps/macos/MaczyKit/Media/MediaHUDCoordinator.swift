@@ -339,8 +339,9 @@ public final class MediaHUDCoordinator: ObservableObject {
         }
     }
 
-    /// Dismisses the active Now Playing card from the notch until audio stops or a new track plays.
+    /// Dismisses the active Now Playing card from the notch and stops/pauses active audio playback.
     public func dismissNowPlaying() {
+        let shouldPauseAudio = isAudioPlaying || currentTrack.isPlaying
         pausedDismissalTask?.cancel()
         pausedDismissalTask = nil
         toggleSyncTask?.cancel()
@@ -348,13 +349,19 @@ public final class MediaHUDCoordinator: ObservableObject {
         dismissEpoch &+= 1
         dismissedTrackTitle = currentTrack.title
         waitForAudioStopAfterPause = true
-        suppressPollUntil = CFAbsoluteTimeGetCurrent() + 0.5
+        suppressPollUntil = CFAbsoluteTimeGetCurrent() + 1.0
         isMediaActive = false
         isAudioActive = false
         isAudioPlaying = false
         currentTrack = .idle
         activePlaybackSeconds = 0
         lastElapsedTickAt = 0
+
+        if shouldPauseAudio {
+            Task {
+                await provider.pause()
+            }
+        }
     }
 
     /// Opens macOS Sound Settings.

@@ -158,6 +158,8 @@ public struct NativeMediaRemoteProvider: MediaRemoteProviderProtocol {
             _ = await runAppleScript("tell application \"Music\" to pause")
         } else if isAppRunning(bundleId: "com.spotify.client") {
             _ = await runAppleScript("tell application \"Spotify\" to pause")
+        } else if await MediaRemoteBridge.shared.pause() {
+            return
         } else {
             Self.sendSystemMediaKey(key: 16) // NX_KEYTYPE_PLAY
         }

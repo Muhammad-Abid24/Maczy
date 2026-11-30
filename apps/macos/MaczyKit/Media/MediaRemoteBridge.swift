@@ -121,6 +121,16 @@ public actor MediaRemoteBridge {
         return response == "ok"
     }
 
+    public func pause() async -> Bool {
+        guard !Self.isRunningTests,
+              FileManager.default.isExecutableFile(atPath: Self.swiftPath) else {
+            return false
+        }
+        lastFetchAt = 0
+        let response = await sendCommand("pause")
+        return response == "ok"
+    }
+
     // MARK: - Process Management
 
     private func ensureStarted() -> Bool {
@@ -311,6 +321,11 @@ public actor MediaRemoteBridge {
         } else if line.hasPrefix("skip:"), let val = Double(line.dropFirst(5)) {
             let cmd: UInt32 = val >= 0 ? 17 : 18
             let ok = sendCmdFn?(cmd, ["kMRMediaRemoteOptionSkipInterval": abs(val)]) ?? false
+            print(ok ? "ok" : "fail")
+            fflush(stdout)
+        } else if line == "pause" {
+            // kMRPause = 1
+            let ok = sendCmdFn?(1, nil) ?? false
             print(ok ? "ok" : "fail")
             fflush(stdout)
         } else {

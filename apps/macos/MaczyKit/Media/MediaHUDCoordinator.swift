@@ -33,6 +33,7 @@ public final class MediaHUDCoordinator: ObservableObject {
     private var suppressPollUntil: CFAbsoluteTime = 0
     private var lastElapsedTickAt: CFAbsoluteTime = 0
     private var toggleSyncTask: Task<Void, Never>? = nil
+    private var waitForAudioStopAfterPause: Bool = false
 
     private static var isRunningTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil ||
@@ -66,6 +67,7 @@ public final class MediaHUDCoordinator: ObservableObject {
             // If the audio hardware itself is not outputting any sound, spectrum must be stopped!
             guard audioRunning else {
                 genericAudioDetectedAt = nil
+                waitForAudioStopAfterPause = false
                 return false
             }
 
@@ -73,6 +75,7 @@ public final class MediaHUDCoordinator: ObservableObject {
             if track != .idle && track.title != NowPlayingItem.idle.title {
                 if track.isPlaying {
                     genericAudioDetectedAt = nil
+                    waitForAudioStopAfterPause = false
                     return true
                 }
                 // In unit tests, honor explicit mock track paused state even if host CoreAudio is playing
@@ -80,6 +83,13 @@ public final class MediaHUDCoordinator: ObservableObject {
                     genericAudioDetectedAt = nil
                     return false
                 }
+            }
+
+            // If the user explicitly pressed Pause, ignore Chromium/CoreAudio silent keep-alive
+            // tail (`isRunningSomewhere == 1`) until the stream actually stops or the user presses Play.
+            if waitForAudioStopAfterPause {
+                genericAudioDetectedAt = nil
+                return false
             }
 
             // On macOS 26, MediaRemote's MRIsPlaying can return false even while YouTube/browsers
@@ -210,6 +220,7 @@ public final class MediaHUDCoordinator: ObservableObject {
         self.currentTrack = currentTrack.withPlaying(nextPlaying)
         self.suppressPollUntil = CFAbsoluteTimeGetCurrent() + 1.60
         self.genericAudioDetectedAt = nextPlaying ? CFAbsoluteTimeGetCurrent() : nil
+        self.waitForAudioStopAfterPause = !nextPlaying
 
         if nextPlaying {
             pausedDismissalTask?.cancel()

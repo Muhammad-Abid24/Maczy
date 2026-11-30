@@ -375,29 +375,34 @@ public struct NotchContainerView: View {
                         Spacer()
 
                         // Playback Controls
-                        HStack(spacing: 12) {
-                            Button(action: { mediaCoordinator.previousTrack() }) {
-                                Image(systemName: "backward.fill")
-                                    .font(.system(size: 12))
-                                    .foregroundColor(.white.opacity(0.85))
+                        HStack(spacing: 4) {
+                            MediaControlButton(
+                                systemName: "backward.fill",
+                                fontSize: 13,
+                                foregroundOpacity: 0.85,
+                                hitSize: CGSize(width: 34, height: 36)
+                            ) {
+                                mediaCoordinator.previousTrack()
                             }
-                            .buttonStyle(.plain)
 
-                            Button(action: { mediaCoordinator.togglePlayPause() }) {
-                                Image(systemName: (mediaCoordinator.isAudioPlaying || mediaCoordinator.currentTrack.isPlaying) ? "pause.fill" : "play.fill")
-                                    .font(.system(size: 16, weight: .bold))
-                                    .foregroundColor(.white)
-                                    .frame(width: 28, height: 28)
-                                    .contentShape(Rectangle())
+                            MediaControlButton(
+                                systemName: (mediaCoordinator.isAudioPlaying || mediaCoordinator.currentTrack.isPlaying) ? "pause.fill" : "play.fill",
+                                fontSize: 17,
+                                fontWeight: .bold,
+                                foregroundOpacity: 1.0,
+                                hitSize: CGSize(width: 38, height: 36)
+                            ) {
+                                mediaCoordinator.togglePlayPause()
                             }
-                            .buttonStyle(.plain)
 
-                            Button(action: { mediaCoordinator.nextTrack() }) {
-                                Image(systemName: "forward.fill")
-                                    .font(.system(size: 12))
-                                    .foregroundColor(.white.opacity(0.85))
+                            MediaControlButton(
+                                systemName: "forward.fill",
+                                fontSize: 13,
+                                foregroundOpacity: 0.85,
+                                hitSize: CGSize(width: 34, height: 36)
+                            ) {
+                                mediaCoordinator.nextTrack()
                             }
-                            .buttonStyle(.plain)
                         }
                     }
 
@@ -884,5 +889,35 @@ struct NowPlayingEqualizerView: View {
         ]
         let step = Int(phase) % pattern.count
         return pattern[step][index]
+    }
+}
+
+/// Media playback control button with generous hit area and hover feedback.
+private struct MediaControlButton: View {
+    let systemName: String
+    let fontSize: CGFloat
+    var fontWeight: Font.Weight = .regular
+    var foregroundOpacity: Double = 0.85
+    let hitSize: CGSize
+    let action: () -> Void
+
+    @State private var isHovered: Bool = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: fontSize, weight: fontWeight))
+                .foregroundColor(.white.opacity(isHovered ? 1.0 : foregroundOpacity))
+                .frame(width: hitSize.width, height: hitSize.height)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.white.opacity(isHovered ? 0.12 : 0.0))
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            isHovered = hovering
+        }
     }
 }

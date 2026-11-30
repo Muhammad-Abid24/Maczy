@@ -52,15 +52,16 @@ public final class MediaHUDCoordinator: ObservableObject {
                 return false
             }
 
-            // If we have an active track from a player (YouTube, Spotify, Music)
-            if track != .idle && track.title != NowPlayingItem.idle.title {
+            // If we have an active track from a player explicitly reporting playing
+            if track != .idle && track.title != NowPlayingItem.idle.title && track.isPlaying {
                 genericAudioDetectedAt = nil
-                return track.isPlaying
+                return true
             }
 
-            // For generic CoreAudio activity without an explicit media player track,
-            // require sustained output (>= 0.45s) in live mode so brief system/notification
-            // chimes do not trigger false Audio Activity in the notch.
+            // On macOS 26, MediaRemote's MRIsPlaying can return false even while YouTube/browsers
+            // or players are actively outputting sound through CoreAudio (`audioRunning == true`).
+            // Require sustained CoreAudio output (>= 0.45s) in live mode so real playback always
+            // activates Audio Activity while brief notification chimes (< 0.45s) are ignored.
             if !Self.isRunningTests {
                 let now = CFAbsoluteTimeGetCurrent()
                 if let firstSeen = genericAudioDetectedAt {

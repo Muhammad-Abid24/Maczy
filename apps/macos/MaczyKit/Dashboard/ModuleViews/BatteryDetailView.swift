@@ -258,7 +258,7 @@ public struct BatteryDetailView: View {
                         .padding(.top, 2)
                 }
 
-                // Ceiling Overshoot & Discharge Control
+                // Ceiling Overshoot Status (automatically enforced when authorized)
                 if let eff = chargeLimitManager.effectiveLimit, battery.stateOfCharge > eff && battery.isBatteryPresent {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "info.circle.fill")
@@ -270,7 +270,7 @@ public struct BatteryDetailView: View {
                                     .font(.system(size: 12, weight: .bold))
                                     .foregroundColor(MaczyDesignTokens.statusOrange)
                                 Spacer()
-                                if chargeLimitManager.isDischargingToCeiling {
+                                if chargeLimitManager.isHardwareWriteApproved && !chargeLimitManager.isAdapterEnabled {
                                     HStack(spacing: 4) {
                                         Circle().fill(MaczyDesignTokens.brandPurple).frame(width: 6, height: 6)
                                         Text("Discharging to \(eff)%...")
@@ -279,37 +279,11 @@ public struct BatteryDetailView: View {
                                     }
                                 }
                             }
-                            Text("Charging is stopped (SMC bypass engaged). The hardware will hold at \(battery.stateOfCharge)% and not charge further. To lower charge to \(eff)%, unplug the adapter or use automatic discharge below.")
+                            Text(chargeLimitManager.isHardwareWriteApproved
+                                 ? "Automatic charge limit is active. Charging is paused so battery lowers toward \(eff)%."
+                                 : "Authorize hardware write control above to automatically enforce the \(eff)% charge ceiling.")
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
-
-                            HStack(spacing: 8) {
-                                if chargeLimitManager.isDischargingToCeiling {
-                                    Button(action: {
-                                        _ = chargeLimitManager.stopDischargeToCeiling()
-                                    }) {
-                                        HStack(spacing: 4) {
-                                            Image(systemName: "powerplug.fill")
-                                            Text("Resume Power Adapter")
-                                        }
-                                        .font(.system(size: 11, weight: .semibold))
-                                    }
-                                    .buttonStyle(.borderedProminent)
-                                    .tint(MaczyDesignTokens.brandPurple)
-                                } else if chargeLimitManager.isHardwareWriteApproved {
-                                    Button(action: {
-                                        _ = chargeLimitManager.startDischargeToCeiling()
-                                    }) {
-                                        HStack(spacing: 4) {
-                                            Image(systemName: "arrow.down.to.line")
-                                            Text("Discharge to \(eff)% on Battery")
-                                        }
-                                        .font(.system(size: 11, weight: .semibold))
-                                    }
-                                    .buttonStyle(.bordered)
-                                }
-                            }
-                            .padding(.top, 2)
                         }
                     }
                     .padding(10)

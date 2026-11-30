@@ -337,4 +337,23 @@ final class MediaHUDTests: XCTestCase {
         // Passes if no exception or memory violation occurs
         XCTAssertTrue(true)
     }
+
+    @MainActor
+    func testIdleCoordinatorDoesNotActivateOnPausedTrackWithoutAudioOutput() async {
+        let pausedTrack = NowPlayingItem(
+            title: "Paused Video",
+            artist: "YouTube • Brave",
+            isPlaying: false
+        )
+        let mediaMock = MockMediaRemoteProvider(initialItem: pausedTrack)
+        let audioMock = MockAudioOutputDetector(initialRunning: false, appName: "Brave Browser", iconName: "globe")
+        let coordinator = MediaHUDCoordinator(provider: mediaMock, audioDetector: audioMock, autoStartMonitoring: false)
+
+        await coordinator.refreshNowPlaying()
+
+        XCTAssertFalse(coordinator.isAudioActive)
+        XCTAssertFalse(coordinator.isMediaActive)
+        XCTAssertFalse(coordinator.isAudioPlaying)
+        XCTAssertEqual(coordinator.currentTrack, .idle)
+    }
 }

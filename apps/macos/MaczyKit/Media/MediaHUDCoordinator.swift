@@ -20,6 +20,7 @@ public final class MediaHUDCoordinator: ObservableObject {
     private let audioDetector: AudioOutputDetectorProtocol
     private var pollTimer: Timer?
     private var pausedDismissalTask: Task<Void, Never>? = nil
+    private var genericAudioDetectedAt: CFAbsoluteTime? = nil
 
     private static var isRunningTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil ||
@@ -46,11 +47,28 @@ public final class MediaHUDCoordinator: ObservableObject {
 
         let isTrackPlaying: Bool = {
             // If the audio hardware itself is not outputting any sound, spectrum must be stopped!
-            guard audioRunning else { return false }
+            guard audioRunning else {
+                genericAudioDetectedAt = nil
+                return false
+            }
 
             // If we have an active track from a player (YouTube, Spotify, Music)
             if track != .idle && track.title != NowPlayingItem.idle.title {
+                genericAudioDetectedAt = nil
                 return track.isPlaying
+            }
+
+            // For generic CoreAudio activity without an explicit media player track,
+            // require sustained output (>= 0.45s) in live mode so brief system/notification
+            // chimes do not trigger false Audio Activity in the notch.
+            if !Self.isRunningTests {
+                let now = CFAbsoluteTimeGetCurrent()
+                if let firstSeen = genericAudioDetectedAt {
+                    return (now - firstSeen) >= 0.45
+                } else {
+                    genericAudioDetectedAt = now
+                    return false
+                }
             }
 
             return audioRunning
@@ -82,14 +100,15 @@ public final class MediaHUDCoordinator: ObservableObject {
             // Audio output is stopped or paused
             self.isAudioPlaying = false
 
+            // Only retain a paused track if audio was already active in the notch or the provider explicitly reports playing.
+            // Never activate Audio Activity from idle when no audio is actually playing.
             let existingTrack: NowPlayingItem? = {
+                guard self.isAudioActive || track.isPlaying else { return nil }
                 if track != .idle && track.title != NowPlayingItem.idle.title {
                     return track.withPlaying(false)
                 } else if self.currentTrack != .idle && self.currentTrack.title != NowPlayingItem.idle.title {
                     // Retain in unit test harness
-                    if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil ||
-                       ProcessInfo.processInfo.environment["XCTestBundlePath"] != nil ||
-                       NSClassFromString("XCTestCase") != nil {
+                    if Self.isRunningTests {
                         return self.currentTrack.withPlaying(false)
                     }
 

@@ -384,9 +384,11 @@ public struct NotchContainerView: View {
                             .buttonStyle(.plain)
 
                             Button(action: { mediaCoordinator.togglePlayPause() }) {
-                                Image(systemName: mediaCoordinator.currentTrack.isPlaying ? "pause.fill" : "play.fill")
+                                Image(systemName: (mediaCoordinator.isAudioPlaying || mediaCoordinator.currentTrack.isPlaying) ? "pause.fill" : "play.fill")
                                     .font(.system(size: 16, weight: .bold))
                                     .foregroundColor(.white)
+                                    .frame(width: 28, height: 28)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
 
@@ -424,12 +426,15 @@ public struct NotchContainerView: View {
                                 .foregroundColor(.white.opacity(0.5))
                         }
                     } else {
-                        // Live Audio / Browser Media Stream Status
+                        // Live Audio / Browser Media Stream Status with live playback duration
                         HStack(spacing: 6) {
                             Circle()
                                 .fill(Color(red: 0.85, green: 0.58, blue: 0.38))
                                 .frame(width: 5, height: 5)
-                            Text("Active Stream • \(mediaCoordinator.currentTrack.artist)")
+                            Text(mediaCoordinator.formattedActivePlayback)
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .foregroundColor(.white.opacity(0.85))
+                            Text("• \(mediaCoordinator.currentTrack.artist)")
                                 .font(.system(size: 9, weight: .medium))
                                 .foregroundColor(.white.opacity(0.6))
                                 .lineLimit(1)

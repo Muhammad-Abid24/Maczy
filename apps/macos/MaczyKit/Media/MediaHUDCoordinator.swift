@@ -93,18 +93,12 @@ public final class MediaHUDCoordinator: ObservableObject {
                 return false
             }
 
-            if let dismissed = dismissedTrackTitle {
-                if track.title == dismissed || track == .idle {
-                    return false
-                }
-                dismissedTrackTitle = nil
-            }
-
             // If we have an active track from a player
             if track != .idle && track.title != NowPlayingItem.idle.title {
                 if track.isPlaying {
                     genericAudioDetectedAt = nil
                     waitForAudioStopAfterPause = false
+                    dismissedTrackTitle = nil
                     return true
                 }
                 // In unit tests, honor explicit mock track paused state even if host CoreAudio is playing
@@ -112,6 +106,13 @@ public final class MediaHUDCoordinator: ObservableObject {
                     genericAudioDetectedAt = nil
                     return false
                 }
+            }
+
+            if let dismissed = dismissedTrackTitle {
+                if track.title == dismissed || track == .idle {
+                    return false
+                }
+                dismissedTrackTitle = nil
             }
 
             // If the user explicitly pressed Pause, ignore Chromium/CoreAudio silent keep-alive

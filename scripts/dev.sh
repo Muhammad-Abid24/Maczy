@@ -23,6 +23,12 @@ RESOURCES_DIR="$CONTENTS_DIR/Resources"
 
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BINARY_PATH" "$MACOS_DIR/Maczy"
+rm -rf "$RESOURCES_DIR"/*.bundle
+for bundle in "$BIN_DIR"/*.bundle; do
+    if [ -d "$bundle" ]; then
+        cp -R "$bundle" "$RESOURCES_DIR/"
+    fi
+done
 if [ -f "apps/macos/MaczyApp/Resources/AppIcon.icns" ]; then
     cp "apps/macos/MaczyApp/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
 fi

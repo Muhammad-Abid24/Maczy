@@ -93,6 +93,23 @@ public struct BattDaemonClient: Sendable {
         }
     }
 
+    public static func writeCharging(enabled: Bool, path: String = defaultSocketPath) -> Result<Bool, ChargeLimitError> {
+        guard isSocketAvailable(path: path) else {
+            return .failure(.daemonUnavailable("batt daemon socket not found at \(path)"))
+        }
+
+        let body = enabled ? "true" : "false"
+        guard let response = sendHttpRequest(method: "PUT", endpoint: "/charging", body: body, path: path) else {
+            return .failure(.writeFailed("No response from batt daemon"))
+        }
+
+        if response.contains("200 OK") || response.contains("201 Created") || response.contains("204 No Content") {
+            return .success(enabled)
+        } else {
+            return .failure(.writeFailed("Daemon returned non-success response"))
+        }
+    }
+
     public static func writeLimit(_ percentage: Int, path: String = defaultSocketPath) -> Result<Int, ChargeLimitError> {
         guard [80, 85, 90, 95, 100].contains(percentage) else {
             return .failure(.invalidPercentage(percentage))
@@ -166,12 +183,16 @@ public protocol ChargeLimitBackendProtocol: Sendable {
     func writeLimit(_ percentage: Int, isExplicitlyApproved: Bool) -> Result<Int, ChargeLimitError>
     func readAdapterStatus() -> Bool?
     func writeAdapter(enabled: Bool, isExplicitlyApproved: Bool) -> Result<Bool, ChargeLimitError>
+    func writeCharging(enabled: Bool, isExplicitlyApproved: Bool) -> Result<Bool, ChargeLimitError>
 }
 
 extension ChargeLimitBackendProtocol {
     public func readAdapterStatus() -> Bool? { nil }
     public func writeAdapter(enabled: Bool, isExplicitlyApproved: Bool) -> Result<Bool, ChargeLimitError> {
         .failure(.unsupportedHardware(hardwareModel))
+    }
+    public func writeCharging(enabled: Bool, isExplicitlyApproved: Bool) -> Result<Bool, ChargeLimitError> {
+        .success(enabled)
     }
 }
 
@@ -278,6 +299,18 @@ public struct NativeSMCChargeLimitBackend: ChargeLimitBackendProtocol, @unchecke
 
         return BattDaemonClient.writeAdapter(enabled: enabled)
     }
+
+    public func writeCharging(enabled: Bool, isExplicitlyApproved: Bool) -> Result<Bool, ChargeLimitError> {
+        guard isExplicitlyApproved else {
+            return .failure(.authorizationRequired(
+                "Setting charging state requires MZ-014 backend verification. Write controls gated."
+            ))
+        }
+        guard isSupported, isDaemonAvailable else {
+            return .failure(.daemonUnavailable("batt daemon socket (/var/run/batt.sock) not reachable"))
+        }
+        return BattDaemonClient.writeCharging(enabled: enabled)
+    }
 }
 
 /// Mock backend for verified unit testing of limit selection (80/85/90/95/100),
@@ -291,6 +324,7 @@ public final class MockChargeLimitBackend: ChargeLimitBackendProtocol, @unchecke
     public var lastWrittenLimit: Int?
     public var simulatedAdapterEnabled: Bool = true
     public var adapterWriteCount: Int = 0
+    public var simulatedChargingEnabled: Bool = true
 
     public init(
         isSupported: Bool = true,
@@ -353,6 +387,22 @@ public final class MockChargeLimitBackend: ChargeLimitBackendProtocol, @unchecke
         simulatedAdapterEnabled = enabled
         return .success(enabled)
     }
+
+    public func writeCharging(enabled: Bool, isExplicitlyApproved: Bool) -> Result<Bool, ChargeLimitError> {
+        guard isExplicitlyApproved else {
+            return .failure(.authorizationRequired(
+                "Setting charging state requires MZ-014 backend verification. Write controls gated."
+            ))
+        }
+        guard isSupported else {
+            return .failure(.unsupportedHardware(hardwareModel))
+        }
+        guard isDaemonAvailable else {
+            return .failure(.daemonUnavailable("Mock daemon unavailable"))
+        }
+        simulatedChargingEnabled = enabled
+        return .success(enabled)
+    }
 }
 
 /// Main-actor coordinator managing charge ceiling threshold selection, readback, and power bypass detection (MZ-014).
@@ -380,6 +430,9 @@ public final class ChargeLimitManager: ObservableObject {
 
     /// Whether temporary discharge to reach ceiling threshold is active.
     @Published public private(set) var isDischargingToCeiling: Bool = false
+
+    /// Whether Power Bypass is actively drawing power directly from the AC adapter at the threshold.
+    @Published public private(set) var isPowerBypassEngaged: Bool = false
 
     /// Truthful explanation of the current charging control status.
     @Published public private(set) var statusMessage: String
@@ -460,8 +513,12 @@ public final class ChargeLimitManager: ObservableObject {
         NSClassFromString("XCTestCase") != nil
     }
 
-    /// Enforces the active charge ceiling (80/85/90/95%) using adapter power control
-    /// so the Mac charges up to the selected percentage and stops, resuming if it drops by >= 2%.
+    /// Enforces the active charge ceiling (80/85/90/95%) with Power Bypass:
+    /// - Below threshold: adapter & charging enabled to charge toward threshold.
+    /// - At threshold: Power Bypass engaged (adapter enabled so power is drawn directly from AC,
+    ///   while charging is inhibited so battery holds at the threshold).
+    /// - Above threshold: adapter temporarily disabled until battery lowers to the threshold,
+    ///   then immediately switches to AC Power Bypass at the threshold.
     public func enforceChargeLimit(snapshot: BatterySnapshot) {
         guard isSupported,
               isHardwareWriteApproved,
@@ -470,35 +527,54 @@ public final class ChargeLimitManager: ObservableObject {
             return
         }
 
-        // If user selected 100%, ensure adapter is enabled so Mac can charge to full.
+        // 100%: ensure adapter and charging are both enabled for full charge.
         if limit >= 100 {
             if !isAdapterEnabled {
                 if case .success = backend.writeAdapter(enabled: true, isExplicitlyApproved: isHardwareWriteApproved) {
                     isAdapterEnabled = true
-                    isDischargingToCeiling = false
-                    statusMessage = "Charge ceiling set to 100% (charging enabled)"
                 }
             }
+            _ = backend.writeCharging(enabled: true, isExplicitlyApproved: isHardwareWriteApproved)
+            isDischargingToCeiling = false
+            isPowerBypassEngaged = false
+            statusMessage = "Charge ceiling set to 100% (charging enabled)"
             return
         }
 
-        // Stop charging once battery reaches or exceeds the selected ceiling (80/85/90/95%).
-        if snapshot.stateOfCharge >= limit {
+        if snapshot.stateOfCharge > limit {
+            // Battery is above target threshold: pause adapter to discharge down to target.
+            isPowerBypassEngaged = false
             if isAdapterEnabled {
                 if case .success = backend.writeAdapter(enabled: false, isExplicitlyApproved: isHardwareWriteApproved) {
                     isAdapterEnabled = false
-                    statusMessage = "Charge limit reached (\(snapshot.stateOfCharge)% / \(limit)%) — charging paused"
+                    isDischargingToCeiling = true
+                    statusMessage = "Lowering battery to \(limit)% ceiling (\(snapshot.stateOfCharge)%)..."
                 }
             }
-        } else {
-            // Resume charging if battery is below ceiling (with 2% hysteresis when already paused).
-            let resumeThreshold = isAdapterEnabled ? (limit - 1) : max(0, limit - 2)
-            if snapshot.stateOfCharge <= resumeThreshold && !isAdapterEnabled {
+        } else if snapshot.stateOfCharge == limit {
+            // Battery reached exact threshold: engage AC Power Bypass (draw from adapter, stop battery charge).
+            if !isAdapterEnabled {
                 if case .success = backend.writeAdapter(enabled: true, isExplicitlyApproved: isHardwareWriteApproved) {
                     isAdapterEnabled = true
-                    isDischargingToCeiling = false
-                    statusMessage = "Charging toward \(limit)% ceiling (\(snapshot.stateOfCharge)%)"
                 }
+            }
+            _ = backend.writeCharging(enabled: false, isExplicitlyApproved: isHardwareWriteApproved)
+            isDischargingToCeiling = false
+            isPowerBypassEngaged = true
+            statusMessage = "Power Bypass active at \(limit)% — running directly on AC adapter"
+        } else {
+            // Below threshold: ensure adapter & charging are enabled to charge up to threshold.
+            isPowerBypassEngaged = false
+            let resumeThreshold = isAdapterEnabled ? (limit - 1) : max(0, limit - 2)
+            if snapshot.stateOfCharge <= resumeThreshold {
+                if !isAdapterEnabled {
+                    if case .success = backend.writeAdapter(enabled: true, isExplicitlyApproved: isHardwareWriteApproved) {
+                        isAdapterEnabled = true
+                    }
+                }
+                _ = backend.writeCharging(enabled: true, isExplicitlyApproved: isHardwareWriteApproved)
+                isDischargingToCeiling = false
+                statusMessage = "Charging toward \(limit)% ceiling (\(snapshot.stateOfCharge)%)"
             }
         }
     }
@@ -549,6 +625,9 @@ public final class ChargeLimitManager: ObservableObject {
     /// Compute whether hardware power-path bypass is active based on live battery telemetry.
     public func isPowerBypassActive(snapshot: BatterySnapshot) -> Bool {
         guard snapshot.isACConnected, !snapshot.isCharging else { return false }
+        if isPowerBypassEngaged {
+            return true
+        }
         // When AC is connected and current is zero/holding while at or above ceiling
         if let eff = effectiveLimit, snapshot.stateOfCharge >= (eff - 1) {
             return true

@@ -293,26 +293,29 @@ public struct BatteryDetailView: View {
             }
 
             // Power Bypass Notice & Telemetry Differentiation (Requirement 6)
+            let bypassActive = chargeLimitManager.isPowerBypassActive(snapshot: battery)
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: chargeLimitManager.isPowerBypassActive(snapshot: battery) ? "bolt.shield.fill" : "exclamationmark.triangle.fill")
-                    .foregroundColor(chargeLimitManager.isPowerBypassActive(snapshot: battery) ? MaczyDesignTokens.statusGreen : MaczyDesignTokens.statusOrange)
+                Image(systemName: bypassActive ? "bolt.shield.fill" : "exclamationmark.triangle.fill")
+                    .foregroundColor(bypassActive ? MaczyDesignTokens.statusGreen : MaczyDesignTokens.statusOrange)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text("Charge Limit ≠ Power Bypass")
+                        Text(bypassActive ? "Power Bypass Active" : "Charge Limit ≠ Power Bypass")
                             .font(.system(size: 12, weight: .semibold))
                         Spacer()
-                        Text(chargeLimitManager.isPowerBypassActive(snapshot: battery) ? "Power Bypass: Engaged (0 mA draw)" : "Power Bypass: Standby")
+                        Text(bypassActive ? "Direct AC Power (0 mA battery draw)" : "Power Bypass: Standby")
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(chargeLimitManager.isPowerBypassActive(snapshot: battery) ? MaczyDesignTokens.statusGreen : .secondary)
+                            .foregroundColor(bypassActive ? MaczyDesignTokens.statusGreen : .secondary)
                     }
-                    Text("Setting a charge ceiling is distinct from true hardware power bypass. Maczy only reports power-path bypass when verified by the supported backend and battery current is quiescent (0 mA).")
+                    Text(bypassActive
+                         ? "Battery reached your selected threshold. Mac is drawing power directly from the AC adapter without charging or draining the battery."
+                         : "Setting a charge ceiling is distinct from true hardware power bypass. Once the threshold is reached, Maczy engages AC power-path bypass.")
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                 }
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(MaczyDesignTokens.statusOrange.opacity(0.1))
+            .background((bypassActive ? MaczyDesignTokens.statusGreen : MaczyDesignTokens.statusOrange).opacity(0.1))
             .cornerRadius(10)
         }
         .padding(18)

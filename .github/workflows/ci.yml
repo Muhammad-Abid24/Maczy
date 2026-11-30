@@ -7,13 +7,13 @@ on:
     branches: [ main ]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   build-and-test:
-    name: Build & Test (macOS Apple Silicon)
-    runs-on: macos-14
+    name: Build & Test (macOS 15 Apple Silicon)
+    runs-on: macos-15
     timeout-minutes: 25
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true

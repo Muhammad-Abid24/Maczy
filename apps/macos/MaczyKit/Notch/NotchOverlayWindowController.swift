@@ -415,6 +415,11 @@ public final class NotchOverlayWindowController {
 /// from NSHostingView's own internal SwiftUI tracking areas that cover the full canvas bounds.
 final class NotchHostingView<Content: View>: NSHostingView<Content> {
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        // Essential for non-activating NSPanel so buttons respond on the very first click
+        return true
+    }
+
     override func hitTest(_ point: NSPoint) -> NSView? {
         let coordinator = NotchCoordinator.shared
         let isExpanded = (coordinator.expansionState == .expanded)

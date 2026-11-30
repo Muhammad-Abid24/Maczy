@@ -32,6 +32,7 @@ public final class MediaHUDCoordinator: ObservableObject {
     private var genericAudioDetectedAt: CFAbsoluteTime? = nil
     private var suppressPollUntil: CFAbsoluteTime = 0
     private var lastElapsedTickAt: CFAbsoluteTime = 0
+    private var toggleSyncTask: Task<Void, Never>? = nil
 
     private static var isRunningTests: Bool {
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil ||
@@ -207,7 +208,8 @@ public final class MediaHUDCoordinator: ObservableObject {
         let nextPlaying = !(isAudioPlaying || currentTrack.isPlaying)
         self.isAudioPlaying = nextPlaying
         self.currentTrack = currentTrack.withPlaying(nextPlaying)
-        self.suppressPollUntil = CFAbsoluteTimeGetCurrent() + 0.70
+        self.suppressPollUntil = CFAbsoluteTimeGetCurrent() + 1.60
+        self.genericAudioDetectedAt = nextPlaying ? CFAbsoluteTimeGetCurrent() : nil
 
         if nextPlaying {
             pausedDismissalTask?.cancel()
@@ -219,11 +221,15 @@ public final class MediaHUDCoordinator: ObservableObject {
             lastElapsedTickAt = 0
         }
 
-        Task {
-            await provider.togglePlayPause()
-            try? await Task.sleep(nanoseconds: 550_000_000)
+        toggleSyncTask?.cancel()
+        toggleSyncTask = Task { @MainActor [weak self] in
+            guard let self = self else { return }
+            await self.provider.togglePlayPause()
+            // Wait long enough for CoreAudio tail / browser buffering to settle before re-syncing
+            try? await Task.sleep(nanoseconds: 1_550_000_000)
+            guard !Task.isCancelled else { return }
             self.suppressPollUntil = 0
-            await refreshNowPlaying()
+            await self.refreshNowPlaying()
         }
     }
 

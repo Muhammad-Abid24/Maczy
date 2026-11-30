@@ -21,6 +21,15 @@ public final class MediaHUDCoordinator: ObservableObject {
         return String(format: "%d:%02d", minutes, seconds)
     }
 
+    /// Formatted remaining duration (e.g. "-10:36") when total duration is known.
+    public var formattedRemainingPlayback: String {
+        guard let dur = currentTrack.duration, dur > 0 else { return "--:--" }
+        let remaining = max(0, Int(dur - activePlaybackSeconds))
+        let minutes = remaining / 60
+        let seconds = remaining % 60
+        return String(format: "-%d:%02d", minutes, seconds)
+    }
+
     /// Duration after audio pauses before the activity is dismissed and the notch returns to normal (1 minute).
     public static let pausedAudioDismissalTimeout: TimeInterval = 60
     public var customDismissalTimeout: TimeInterval? = nil
@@ -272,6 +281,24 @@ public final class MediaHUDCoordinator: ObservableObject {
     public func previousTrack() {
         Task {
             await provider.previousTrack()
+            await refreshNowPlaying()
+        }
+    }
+
+    /// Seek forward by the given interval (default 15 seconds).
+    public func seekForward(seconds: TimeInterval = 15) {
+        activePlaybackSeconds = min(currentTrack.duration ?? (activePlaybackSeconds + seconds), activePlaybackSeconds + seconds)
+        Task {
+            await provider.seekForward(seconds: seconds)
+            await refreshNowPlaying()
+        }
+    }
+
+    /// Seek backward by the given interval (default 15 seconds).
+    public func seekBackward(seconds: TimeInterval = 15) {
+        activePlaybackSeconds = max(0, activePlaybackSeconds - seconds)
+        Task {
+            await provider.seekBackward(seconds: seconds)
             await refreshNowPlaying()
         }
     }

@@ -307,7 +307,7 @@ public final class NotchOverlayWindowController {
         let activeMedia = isMediaActive ?? MediaHUDCoordinator.shared.isMediaActive
         var targetHeight: CGFloat = max(profile.expandedSize.height, 195.0)
         if activeMedia {
-            targetHeight += 82.0
+            targetHeight += 126.0
         }
         if TWSNotchCoordinator.shared.activeConnectionToast != nil {
             targetHeight += 70.0

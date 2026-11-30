@@ -421,4 +421,67 @@ final class BatteryMonitoringTests: XCTestCase {
         XCTAssertEqual(ChargingState.discharging.rawValue, "Discharging")
         XCTAssertEqual(ChargingState.charged.rawValue, "Fully Charged")
     }
+
+    @MainActor
+    func testEnforceChargeLimitStopsAtCeilingAndResumesWithHysteresis() {
+        let suiteName = "com.maczy.test.enforce.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let mockBackend = MockChargeLimitBackend(isSupported: true, isDaemonAvailable: true)
+        let manager = ChargeLimitManager(backend: mockBackend, userDefaults: defaults, initiallyApproved: true)
+
+        _ = manager.setChargeLimit(80)
+        XCTAssertEqual(manager.effectiveLimit, 80)
+
+        // Below 80%: adapter stays enabled so Mac charges toward 80%
+        let at75 = BatterySnapshot(
+            isBatteryPresent: true,
+            stateOfCharge: 75,
+            powerSource: .acPower,
+            chargingState: .charging
+        )
+        manager.enforceChargeLimit(snapshot: at75)
+        XCTAssertTrue(manager.isAdapterEnabled)
+        XCTAssertTrue(mockBackend.simulatedAdapterEnabled)
+
+        // Reaches 80%: adapter is disabled to stop charging at 80%
+        let at80 = BatterySnapshot(
+            isBatteryPresent: true,
+            stateOfCharge: 80,
+            powerSource: .acPower,
+            chargingState: .charging
+        )
+        manager.enforceChargeLimit(snapshot: at80)
+        XCTAssertFalse(manager.isAdapterEnabled)
+        XCTAssertFalse(mockBackend.simulatedAdapterEnabled)
+
+        // Drops to 79% (within 2% hysteresis): stays paused
+        let at79 = BatterySnapshot(
+            isBatteryPresent: true,
+            stateOfCharge: 79,
+            powerSource: .battery,
+            chargingState: .discharging
+        )
+        manager.enforceChargeLimit(snapshot: at79)
+        XCTAssertFalse(manager.isAdapterEnabled)
+
+        // Drops to 78% (limit - 2): adapter re-enables to charge back to 80%
+        let at78 = BatterySnapshot(
+            isBatteryPresent: true,
+            stateOfCharge: 78,
+            powerSource: .battery,
+            chargingState: .discharging
+        )
+        manager.enforceChargeLimit(snapshot: at78)
+        XCTAssertTrue(manager.isAdapterEnabled)
+        XCTAssertTrue(mockBackend.simulatedAdapterEnabled)
+
+        // Setting 100% while paused re-enables adapter immediately
+        manager.enforceChargeLimit(snapshot: at80)
+        XCTAssertFalse(manager.isAdapterEnabled)
+        _ = manager.setChargeLimit(100)
+        manager.enforceChargeLimit(snapshot: at80)
+        XCTAssertTrue(manager.isAdapterEnabled)
+
+        defaults.removePersistentDomain(forName: suiteName)
+    }
 }

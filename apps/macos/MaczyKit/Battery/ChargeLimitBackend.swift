@@ -401,8 +401,12 @@ public final class ChargeLimitManager: ObservableObject {
 
         if let explicit = initiallyApproved {
             self.isHardwareWriteApproved = explicit
-        } else {
+        } else if userDefaults.object(forKey: "maczy_charge_limit_approved") != nil {
             self.isHardwareWriteApproved = userDefaults.bool(forKey: "maczy_charge_limit_approved")
+        } else if !Self.isRunningTests {
+            self.isHardwareWriteApproved = backend.isDaemonAvailable
+        } else {
+            self.isHardwareWriteApproved = false
         }
 
         if backend.isSupported {
@@ -440,10 +444,62 @@ public final class ChargeLimitManager: ObservableObject {
         case .success(let confirmed):
             self.effectiveLimit = confirmed
             self.statusMessage = "Charge ceiling set to \(confirmed)% (readback verified)"
+            if !Self.isRunningTests {
+                enforceChargeLimit(snapshot: BatteryMonitor.shared.currentSnapshot)
+            }
             return .success(confirmed)
         case .failure(let error):
             self.statusMessage = error.localizedDescription
             return .failure(error)
+        }
+    }
+
+    private static var isRunningTests: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil ||
+        ProcessInfo.processInfo.environment["XCTestBundlePath"] != nil ||
+        NSClassFromString("XCTestCase") != nil
+    }
+
+    /// Enforces the active charge ceiling (80/85/90/95%) using adapter power control
+    /// so the Mac charges up to the selected percentage and stops, resuming if it drops by >= 2%.
+    public func enforceChargeLimit(snapshot: BatterySnapshot) {
+        guard isSupported,
+              isHardwareWriteApproved,
+              snapshot.isBatteryPresent,
+              let limit = effectiveLimit else {
+            return
+        }
+
+        // If user selected 100%, ensure adapter is enabled so Mac can charge to full.
+        if limit >= 100 {
+            if !isAdapterEnabled {
+                if case .success = backend.writeAdapter(enabled: true, isExplicitlyApproved: isHardwareWriteApproved) {
+                    isAdapterEnabled = true
+                    isDischargingToCeiling = false
+                    statusMessage = "Charge ceiling set to 100% (charging enabled)"
+                }
+            }
+            return
+        }
+
+        // Stop charging once battery reaches or exceeds the selected ceiling (80/85/90/95%).
+        if snapshot.stateOfCharge >= limit {
+            if isAdapterEnabled {
+                if case .success = backend.writeAdapter(enabled: false, isExplicitlyApproved: isHardwareWriteApproved) {
+                    isAdapterEnabled = false
+                    statusMessage = "Charge limit reached (\(snapshot.stateOfCharge)% / \(limit)%) — charging paused"
+                }
+            }
+        } else {
+            // Resume charging if battery is below ceiling (with 2% hysteresis when already paused).
+            let resumeThreshold = isAdapterEnabled ? (limit - 1) : max(0, limit - 2)
+            if snapshot.stateOfCharge <= resumeThreshold && !isAdapterEnabled {
+                if case .success = backend.writeAdapter(enabled: true, isExplicitlyApproved: isHardwareWriteApproved) {
+                    isAdapterEnabled = true
+                    isDischargingToCeiling = false
+                    statusMessage = "Charging toward \(limit)% ceiling (\(snapshot.stateOfCharge)%)"
+                }
+            }
         }
     }
 

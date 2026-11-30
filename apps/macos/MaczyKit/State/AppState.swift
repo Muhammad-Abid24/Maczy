@@ -119,6 +119,8 @@ public final class AppState: ObservableObject {
                     if let eff = self.chargeLimitManager.effectiveLimit, newSnapshot.stateOfCharge <= eff {
                         _ = self.chargeLimitManager.stopDischargeToCeiling()
                     }
+                } else {
+                    self.chargeLimitManager.enforceChargeLimit(snapshot: newSnapshot)
                 }
                 self.alwaysOnManager.checkBatterySafety(
                     percentage: Double(newSnapshot.stateOfCharge),

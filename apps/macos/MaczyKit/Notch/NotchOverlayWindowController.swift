@@ -57,11 +57,13 @@ public final class NotchOverlayWindowController {
     public func setOverlayVisible(_ visible: Bool) {
         if visible {
             ensurePanelCreated()
+            syncMousePassthrough()
             panel?.orderFrontRegardless()
             startMouseHoverMonitoring()
         } else {
             stopOutsideClickMonitoring()
             stopMouseHoverMonitoring()
+            panel?.ignoresMouseEvents = true
             panel?.orderOut(nil)
         }
     }
@@ -104,7 +106,7 @@ public final class NotchOverlayWindowController {
         }
 
         ensureCanvasSize(for: profile)
-        // Refresh tracking rect to match the new state's visible notch area
+        syncMousePassthrough()
     }
 
     /// Target frame when a notification, volume, or brightness HUD is actively presenting.
@@ -148,6 +150,7 @@ public final class NotchOverlayWindowController {
         ensurePanelCreated()
         stopOutsideClickMonitoring()
         ensureCanvasSize(for: profile)
+        syncMousePassthrough()
     }
 
     /// Adapts canvas for enlarged notification banner size; SwiftUI GPU spring handles 120 FPS expansion.
@@ -155,6 +158,7 @@ public final class NotchOverlayWindowController {
         ensurePanelCreated()
         stopOutsideClickMonitoring()
         ensureCanvasSize(for: profile)
+        syncMousePassthrough()
     }
 
     /// Adapts canvas for normal compact size; SwiftUI GPU spring handles 120 FPS collapse.
@@ -162,6 +166,7 @@ public final class NotchOverlayWindowController {
         ensurePanelCreated()
         stopOutsideClickMonitoring()
         ensureCanvasSize(for: profile)
+        syncMousePassthrough()
         completion?()
     }
 
@@ -169,6 +174,7 @@ public final class NotchOverlayWindowController {
     public func animateToCompactWidth(_ width: CGFloat, profile: NotchScreenProfile) {
         ensurePanelCreated()
         ensureCanvasSize(for: profile)
+        syncMousePassthrough()
     }
 
     /// Handle simulated or event-based outside click testing. Returns true if outside and collapsed.
@@ -236,8 +242,20 @@ public final class NotchOverlayWindowController {
     // and compares them against the exact physical notch rect, bypassing all tracking
     // area interference.
 
+    /// Dynamically toggles `ignoresMouseEvents` on the 520×360 canvas panel so clicks, drags,
+    /// and scrolls outside the active visual notch area pass straight through to windows behind it.
+    @MainActor
+    private func syncMousePassthrough() {
+        guard let panel = panel else { return }
+        let shouldAcceptMouse = isMouseOverPanel()
+        if panel.ignoresMouseEvents == shouldAcceptMouse {
+            panel.ignoresMouseEvents = !shouldAcceptMouse
+        }
+    }
+
     @MainActor
     private func handleMouseMovedHover() {
+        syncMousePassthrough()
         let coordinator = NotchCoordinator.shared
         if isMouseOverPanel() {
             coordinator.cancelScheduledCollapse()
@@ -378,7 +396,7 @@ public final class NotchOverlayWindowController {
         newPanel.hasShadow = false
         newPanel.level = .statusBar
         newPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        newPanel.ignoresMouseEvents = false
+        newPanel.ignoresMouseEvents = true
         newPanel.acceptsMouseMovedEvents = true
 
         let container = NotchContainerView(coordinator: NotchCoordinator.shared)

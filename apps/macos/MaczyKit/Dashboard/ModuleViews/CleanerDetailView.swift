@@ -615,9 +615,7 @@ public struct CleanerDetailView: View {
             uninstallManager.selectApp(app)
         }) {
             HStack(spacing: 8) {
-                Image(systemName: "app.fill")
-                    .font(.system(size: 16))
-                    .foregroundColor(app.isSystemApp ? .secondary : MaczyDesignTokens.brandPurple)
+                InstalledAppIconView(app: app, size: 24)
 
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
@@ -661,9 +659,7 @@ public struct CleanerDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             // App Hero Info
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "app.fill")
-                    .font(.system(size: 28))
-                    .foregroundColor(app.isSystemApp ? .secondary : MaczyDesignTokens.brandPurple)
+                InstalledAppIconView(app: app, size: 42)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(app.name)
@@ -1305,6 +1301,41 @@ public struct StepBadge: View {
             Text(title)
                 .font(.system(size: 11, weight: active ? .semibold : .regular))
                 .foregroundColor(active ? MaczyDesignTokens.brandPurple : .secondary)
+        }
+    }
+}
+
+/// Renders the native macOS application icon for an InstalledApp with in-memory caching.
+private struct InstalledAppIconView: View {
+    let app: InstalledApp
+    let size: CGFloat
+
+    private static let cache = NSCache<NSString, NSImage>()
+
+    private var appIcon: NSImage? {
+        let key = app.bundleURL.path as NSString
+        if let cached = Self.cache.object(forKey: key) {
+            return cached
+        }
+        guard FileManager.default.fileExists(atPath: app.bundleURL.path) else {
+            return nil
+        }
+        let icon = NSWorkspace.shared.icon(forFile: app.bundleURL.path)
+        Self.cache.setObject(icon, forKey: key)
+        return icon
+    }
+
+    var body: some View {
+        if let icon = appIcon {
+            Image(nsImage: icon)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: size, height: size)
+        } else {
+            Image(systemName: "app.fill")
+                .font(.system(size: size * 0.72))
+                .foregroundColor(app.isSystemApp ? .secondary : MaczyDesignTokens.brandPurple)
+                .frame(width: size, height: size)
         }
     }
 }

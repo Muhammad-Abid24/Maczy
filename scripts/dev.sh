@@ -10,6 +10,11 @@ cd "$(dirname "$0")/.."
 
 echo "==> Building Maczy (Apple Silicon arm64)..."
 swift build -c debug
+BIN_DIR="$(swift build -c debug --show-bin-path)"
+BINARY_PATH="$BIN_DIR/Maczy"
+if [ ! -f "$BINARY_PATH" ]; then
+    BINARY_PATH=".build/arm64-apple-macosx/debug/Maczy"
+fi
 
 APP_DIR=".build/Maczy.app"
 CONTENTS_DIR="$APP_DIR/Contents"
@@ -17,7 +22,13 @@ MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
 
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
-cp ".build/arm64-apple-macosx/debug/Maczy" "$MACOS_DIR/Maczy"
+cp "$BINARY_PATH" "$MACOS_DIR/Maczy"
+rm -rf "$RESOURCES_DIR"/*.bundle
+for bundle in "$BIN_DIR"/*.bundle; do
+    if [ -d "$bundle" ]; then
+        cp -R "$bundle" "$RESOURCES_DIR/"
+    fi
+done
 if [ -f "apps/macos/MaczyApp/Resources/AppIcon.icns" ]; then
     cp "apps/macos/MaczyApp/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
 fi

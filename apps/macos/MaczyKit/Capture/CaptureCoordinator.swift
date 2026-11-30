@@ -91,7 +91,7 @@ public final class CaptureCoordinator: NSObject, AreaSelectionOverlayDelegate {
         activeOverlay = nil
 
         if activeSelectionPurpose == .scrollingCapture {
-            Task {
+            Task { [weak self] in
                 await ScrollingCaptureCoordinator.shared.startInteractiveSession(
                     rect: rect,
                     displayID: displayID,

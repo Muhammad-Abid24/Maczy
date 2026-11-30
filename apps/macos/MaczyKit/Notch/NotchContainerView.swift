@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 /// SwiftUI view rendered inside the non-activating Notch overlay panel.
 @MainActor

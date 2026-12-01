@@ -3,6 +3,7 @@ import SwiftUI
 /// High-fidelity Overview dashboard screen directly translated from the approved OpenDesign project (70356bd0-f397-4d5e-983d-93a7952d85c6).
 public struct OverviewView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject private var l10n = LocalizationManager.shared
 
     public init(appState: AppState) {
         self.appState = appState
@@ -18,10 +19,10 @@ public struct OverviewView: View {
 
             // MARK: - Section Header
             HStack {
-                Text("Installed Modules")
+                Text(l10n.text("Installed Modules", id: "Modul Terpasang"))
                     .font(.system(size: 16, weight: .bold))
                 Spacer()
-                Text("All 7 modules local-first & active")
+                Text(l10n.text("All 7 modules local-first & active", id: "Semua 7 modul local-first & aktif"))
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
             }
@@ -43,6 +44,7 @@ public struct OverviewView: View {
 /// Hero gradient card featuring the system readiness orb and module readiness indicators.
 struct HeroHealthPanel: View {
     @ObservedObject var appState: AppState
+    @ObservedObject private var l10n = LocalizationManager.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -52,7 +54,7 @@ struct HeroHealthPanel: View {
                     Circle()
                         .fill(Color(red: 0.75, green: 1.0, blue: 0.85))
                         .frame(width: 8, height: 8)
-                    Text("Services Nominal")
+                    Text(l10n.text("Services Nominal", id: "Layanan Normal"))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(Color(red: 0.75, green: 1.0, blue: 0.85))
                 }
@@ -95,7 +97,7 @@ struct HeroHealthPanel: View {
                         Text("76%")
                             .font(.system(size: 28, weight: .bold, design: .rounded))
                             .foregroundColor(.white)
-                        Text("Ready")
+                        Text(l10n.text("Ready", id: "Siap"))
                             .font(.system(size: 10, weight: .medium))
                             .foregroundColor(.white.opacity(0.7))
                     }
@@ -106,20 +108,20 @@ struct HeroHealthPanel: View {
 
                 // Copy
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("One native Mac app.\nLess clutter. More flow.")
+                    Text(l10n.text("One native Mac app.\nLess clutter. More flow.", id: "Satu aplikasi Mac native.\nLebih rapi. Lebih cepat."))
                         .font(.system(size: 24, weight: .bold, design: .rounded))
                         .foregroundColor(.white)
                         .lineSpacing(2)
 
-                    Text("Maczy consolidates screen capture, battery thresholds, dynamic notch, and maintenance into one lightweight process.")
+                    Text(l10n.text("Maczy consolidates screen capture, battery thresholds, dynamic notch, and maintenance into one lightweight process.", id: "Maczy menyatukan tangkapan layar, batas baterai, dynamic notch, dan pembersih sistem dalam satu aplikasi ringan."))
                         .font(.system(size: 12))
                         .foregroundColor(.white.opacity(0.8))
                         .lineLimit(3)
 
                     HStack(spacing: 12) {
-                        FactBadge(title: "Architecture", value: "arm64")
+                        FactBadge(title: l10n.text("Architecture", id: "Arsitektur"), value: "arm64")
                         FactBadge(title: "Runtime", value: "Native Swift/Rust")
-                        FactBadge(title: "Telemetry", value: "Zero (Local)")
+                        FactBadge(title: l10n.text("Telemetry", id: "Telemetri"), value: l10n.text("Zero (Local)", id: "Nol (Lokal)"))
                     }
                     .padding(.top, 4)
                 }
@@ -210,6 +212,8 @@ struct ReadinessChip: View {
 
 /// Permission strip highlighting privacy state.
 struct PermissionNoticeStrip: View {
+    @ObservedObject private var l10n = LocalizationManager.shared
+
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "checkmark.shield.fill")
@@ -217,9 +221,9 @@ struct PermissionNoticeStrip: View {
                 .font(.system(size: 18))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Local-First Privacy Architecture")
+                Text(l10n.text("Local-First Privacy Architecture", id: "Arsitektur Privasi Local-First"))
                     .font(.system(size: 12, weight: .semibold))
-                Text("No telemetry, no background network beacons, and no cloud image processing. All operations run on-device.")
+                Text(l10n.text("No telemetry, no background network beacons, and no cloud image processing. All operations run on-device.", id: "Tanpa telemetri, tanpa koneksi jaringan tersembunyi, dan tanpa pemrosesan cloud. Semua berjalan di perangkat."))
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
             }
@@ -240,6 +244,7 @@ struct PermissionNoticeStrip: View {
 struct ModuleCardView: View {
     let status: ModuleStatus
     @ObservedObject var appState: AppState
+    @ObservedObject private var l10n = LocalizationManager.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -254,7 +259,7 @@ struct ModuleCardView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(status.name)
+                    Text(status.id.localizedDisplayName)
                         .font(.system(size: 13, weight: .semibold))
                     HStack(spacing: 4) {
                         Circle()
@@ -268,7 +273,7 @@ struct ModuleCardView: View {
                 Spacer()
             }
 
-            Text(status.summary)
+            Text(status.id.localizedSummary)
                 .font(.system(size: 11))
                 .foregroundColor(.secondary)
                 .lineLimit(2)
@@ -277,13 +282,13 @@ struct ModuleCardView: View {
             Divider()
 
             HStack {
-                Text(status.id == .smartUnlock ? "Feasibility Gate MZ-023" : "Ready")
+                Text(status.id == .smartUnlock ? l10n.text("Feasibility Gate MZ-023", id: "Gerbang Kelayakan MZ-023") : l10n.text("Ready", id: "Siap"))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundColor(status.id == .smartUnlock ? MaczyDesignTokens.statusRed : .secondary)
 
                 Spacer()
 
-                Button("Open") {
+                Button(l10n.text("Open", id: "Buka")) {
                     appState.selectedTab = .module(status.id)
                 }
                 .buttonStyle(.bordered)
@@ -308,19 +313,20 @@ struct ModuleCardView: View {
 /// Recent activity panel in Overview.
 struct RecentActivityPanel: View {
     @ObservedObject var appState: AppState
+    @ObservedObject private var l10n = LocalizationManager.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Recent System Activity")
+            Text(l10n.text("Recent System Activity", id: "Aktivitas Sistem Terbaru"))
                 .font(.system(size: 14, weight: .bold))
 
             HStack(spacing: 12) {
-                ActivityTile(icon: "camera.viewfinder", title: "Capture Ready", detail: "Area / Window / OCR ready")
+                ActivityTile(icon: "camera.viewfinder", title: l10n.text("Capture Ready", id: "Tangkapan Siap"), detail: l10n.text("Area / Window / OCR ready", id: "Area / Jendela / OCR siap"))
                 let battery = appState.batterySnapshot
-                let battTitle = battery.isBatteryPresent ? "Battery \(battery.stateOfCharge)%" : "Power: AC"
+                let battTitle = battery.isBatteryPresent ? l10n.text("Battery \(battery.stateOfCharge)%", id: "Baterai \(battery.stateOfCharge)%") : l10n.text("Power: AC", id: "Daya: AC")
                 let battDetail = battery.isBatteryPresent ? "\(battery.powerSource.rawValue) • \(battery.chargingState.rawValue)" : "Desktop Mac"
                 ActivityTile(icon: battery.batteryIconName, title: battTitle, detail: battDetail)
-                ActivityTile(icon: "sparkles", title: "Cleaner Standby", detail: "Safe scan available")
+                ActivityTile(icon: "sparkles", title: l10n.text("Cleaner Standby", id: "Pembersih Siaga"), detail: l10n.text("Safe scan available", id: "Pemindaian aman tersedia"))
             }
         }
         .padding(.top, 6)

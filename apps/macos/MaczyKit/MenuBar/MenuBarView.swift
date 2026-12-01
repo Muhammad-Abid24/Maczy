@@ -5,6 +5,7 @@ import SwiftUI
 public struct MenuBarView: View {
     @ObservedObject var appState: AppState
     @StateObject private var viewModel = MenuBarViewModel()
+    @ObservedObject private var l10n = LocalizationManager.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @MainActor
@@ -28,6 +29,7 @@ public struct MenuBarView: View {
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
                 Spacer()
+                LanguageSwitcherPill(compact: true)
                 Text("v0.1.0")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .padding(.horizontal, 6)
@@ -71,7 +73,7 @@ public struct MenuBarView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     // 1. Capture & Recording
                     MenuBarModuleSection(
-                        title: "Capture & Recording",
+                        title: MaczyModuleId.captureAndRecording.localizedDisplayName,
                         icon: "camera.viewfinder",
                         statusText: appState.status(for: .captureAndRecording)?.runtimeState
                             .rawValue ?? "Idle",
@@ -80,7 +82,7 @@ public struct MenuBarView: View {
                     ) {
                         HStack(spacing: 6) {
                             MenuBarButton(
-                                title: "Area",
+                                title: l10n.text("Area", id: "Area"),
                                 shortcut: "⌘⇧1",
                                 accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarBtnCaptureArea,
                                 accessibilityHint: "Capture selected area of screen"
@@ -89,7 +91,7 @@ public struct MenuBarView: View {
                                     .captureScreenshot(mode: "area"), on: appState)
                             }
                             MenuBarButton(
-                                title: "Window",
+                                title: l10n.text("Window", id: "Jendela"),
                                 shortcut: "⌘⇧2",
                                 accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarBtnCaptureWindow,
                                 accessibilityHint: "Capture selected window"
@@ -98,7 +100,7 @@ public struct MenuBarView: View {
                                     .captureScreenshot(mode: "window"), on: appState)
                             }
                             MenuBarButton(
-                                title: "Full",
+                                title: l10n.text("Full", id: "Penuh"),
                                 shortcut: "⌘⇧3",
                                 accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarBtnCaptureFullscreen,
                                 accessibilityHint: "Capture entire screen"
@@ -107,7 +109,7 @@ public struct MenuBarView: View {
                                     .captureScreenshot(mode: "fullscreen"), on: appState)
                             }
                             MenuBarButton(
-                                title: "Record",
+                                title: l10n.text("Record", id: "Rekam"),
                                 shortcut: "⌘⇧R",
                                 accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarBtnCaptureRecord,
                                 accessibilityHint: "Start or stop screen recording"
@@ -132,7 +134,7 @@ public struct MenuBarView: View {
                         : MaczyDesignTokens.statusOrange
 
                     MenuBarModuleSection(
-                        title: "Battery Guardian",
+                        title: MaczyModuleId.batteryGuardian.localizedDisplayName,
                         icon: battery.batteryIconName,
                         statusText: batteryStatusText,
                         statusColor: batteryStatusColor,
@@ -140,12 +142,12 @@ public struct MenuBarView: View {
                     ) {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text("Charge Ceiling (80 - 100%):")
+                                Text(l10n.text("Charge Ceiling (80 - 100%):", id: "Batas Pengisian (80 - 100%):"))
                                     .font(.system(size: 10))
                                     .foregroundColor(.secondary)
                                 Spacer()
                                 if let eff = appState.chargeLimitManager.effectiveLimit {
-                                    Text("\(eff)% Active")
+                                    Text(l10n.text("\(eff)% Active", id: "\(eff)% Aktif"))
                                         .font(.system(size: 9, weight: .semibold))
                                         .foregroundColor(MaczyDesignTokens.brandPurple)
                                 }
@@ -361,7 +363,7 @@ public struct MenuBarView: View {
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "macwindow")
-                            Text("Open Maczy Dashboard")
+                            Text(l10n.text("Open Maczy Dashboard", id: "Buka Dasbor Maczy"))
                         }
                         .font(.system(size: 12))
                     }
@@ -379,7 +381,7 @@ public struct MenuBarView: View {
                 .padding(.vertical, 6)
 
                 HStack {
-                    Button("Preferences...") {
+                    Button(l10n.text("Preferences...", id: "Preferensi...")) {
                         NSApp.activate(ignoringOtherApps: true)
                     }
                     .buttonStyle(.plain)
@@ -400,7 +402,7 @@ public struct MenuBarView: View {
                     .padding(.vertical, 2)
 
                 HStack {
-                    Button("Quit Maczy") {
+                    Button(l10n.text("Quit Maczy", id: "Keluar dari Maczy")) {
                         NSApplication.shared.terminate(nil)
                     }
                     .buttonStyle(.plain)

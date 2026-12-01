@@ -3,6 +3,7 @@ import SwiftUI
 public struct BatteryDetailView: View {
     @ObservedObject var appState: AppState
     @ObservedObject private var chargeLimitManager: ChargeLimitManager
+    @ObservedObject private var l10n = LocalizationManager.shared
     @State private var selectedLimit: Int = 80
     @State private var gateNotice: String?
 
@@ -31,9 +32,9 @@ public struct BatteryDetailView: View {
             // Header with Real-Time Indicator (No Manual Refresh Button)
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Battery Guardian")
+                    Text(MaczyModuleId.batteryGuardian.localizedDisplayName)
                         .font(.system(size: 20, weight: .bold))
-                    Text("Native hardware telemetry via IOKit & Apple Silicon SMC")
+                    Text(l10n.text("Native hardware telemetry via IOKit & Apple Silicon SMC", id: "Telemetri perangkat keras native via IOKit & Apple Silicon SMC"))
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                 }
@@ -42,7 +43,7 @@ public struct BatteryDetailView: View {
                     Circle()
                         .fill(MaczyDesignTokens.statusGreen)
                         .frame(width: 8, height: 8)
-                    Text("Live Real-Time")
+                    Text(l10n.text("Live Real-Time", id: "Langsung Real-Time"))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(MaczyDesignTokens.statusGreen)
                 }
@@ -145,9 +146,9 @@ public struct BatteryDetailView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Charge Limit Ceilings")
+                        Text(l10n.text("Charge Limit Ceilings", id: "Batas Pengisian Baterai"))
                             .font(.system(size: 13, weight: .semibold))
-                        Text("Selectable thresholds: 80%, 85%, 90%, 95%, 100%. Hardware write controls & verified readback.")
+                        Text(l10n.text("Selectable thresholds: 80%, 85%, 90%, 95%, 100%. Hardware write controls & verified readback.", id: "Pilihan batas: 80%, 85%, 90%, 95%, 100%. Kontrol perangkat keras & verifikasi langsung."))
                             .font(.system(size: 11))
                             .foregroundColor(.secondary)
                     }

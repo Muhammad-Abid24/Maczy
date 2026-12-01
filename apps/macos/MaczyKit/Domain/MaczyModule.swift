@@ -25,6 +25,60 @@ public enum MaczyModuleId: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    @MainActor
+    public var localizedDisplayName: String {
+        switch self {
+        case .captureAndRecording: return L10n.t("Capture & Recording", id: "Tangkapan & Rekaman")
+        case .batteryGuardian: return L10n.t("Battery Guardian", id: "Penjaga Baterai")
+        case .dynamicNotch: return L10n.t("Dynamic Notch", id: "Notch Dinamis")
+        case .smartUnlock: return L10n.t("Smart Unlock", id: "Buka Kunci Cerdas")
+        case .updates: return L10n.t("Updates", id: "Pembaruan")
+        case .alwaysOn: return L10n.t("Always On", id: "Selalu Aktif")
+        case .systemCleaner: return L10n.t("System Cleaner", id: "Pembersih Sistem")
+        }
+    }
+
+    @MainActor
+    public var localizedSummary: String {
+        switch self {
+        case .captureAndRecording:
+            return L10n.t(
+                "Screenshots (area, window, scrolling), OCR, and recording with independent audio toggles.",
+                id: "Tangkapan layar (area, jendela, gulir), OCR, dan rekaman dengan kontrol audio terpisah."
+            )
+        case .batteryGuardian:
+            return L10n.t(
+                "Battery monitoring and charge threshold selection (80%, 85%, 90%, 95%, 100%).",
+                id: "Pemantauan baterai dan pemilihan batas pengisian daya (80%, 85%, 90%, 95%, 100%)."
+            )
+        case .dynamicNotch:
+            return L10n.t(
+                "Now Playing, notifications, HUDs, window snap, and native contextual notch controls.",
+                id: "Now Playing, notifikasi, HUD, snap jendela, dan kontrol notch kontekstual."
+            )
+        case .smartUnlock:
+            return L10n.t(
+                "macOS Lock Screen Face Unlock feasibility research; preserves native Touch ID/password fallback.",
+                id: "Riset kelayakan Face Unlock Layar Kunci macOS; tetap menjaga Touch ID/kata sandi bawaan."
+            )
+        case .updates:
+            return L10n.t(
+                "Sparkle 2 EdDSA signed update checks and release channels.",
+                id: "Pemeriksaan pembaruan bertanda tangan EdDSA Sparkle 2 dan kanal rilis."
+            )
+        case .alwaysOn:
+            return L10n.t(
+                "Scoped IOPM power assertions to prevent idle sleep with power-aware safeguards.",
+                id: "Asersi daya IOPM terarah untuk mencegah sleep saat idle dengan pengaman baterai."
+            )
+        case .systemCleaner:
+            return L10n.t(
+                "Mole-inspired read-only scanner, preview manifests, and safe confirmed cleanup.",
+                id: "Pemindai read-only, pratinjau manifes, dan pembersihan aman dengan konfirmasi."
+            )
+        }
+    }
+
     public var iconName: String {
         switch self {
         case .captureAndRecording: return "camera.viewfinder"

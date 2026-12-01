@@ -3,6 +3,7 @@ import SwiftUI
 /// Permission Center interface displaying live system permission statuses, least-privilege explanations, and deep links.
 public struct PermissionCenterView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject private var l10n = LocalizationManager.shared
     @State private var permissions: [MaczyPermission: PermissionState] = [:]
 
     public init(appState: AppState) {
@@ -14,9 +15,9 @@ public struct PermissionCenterView: View {
             // Header
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Permission Center")
+                    Text(l10n.text("Permission Center", id: "Pusat Izin"))
                         .font(.system(size: 22, weight: .bold, design: .rounded))
-                    Text("Maczy adheres strictly to least privilege. Permissions are requested only on explicit user action.")
+                    Text(l10n.text("Maczy adheres strictly to least privilege. Permissions are requested only on explicit user action.", id: "Maczy menerapkan prinsip minim hak akses. Izin hanya diminta saat ada tindakan langsung dari pengguna."))
                         .font(.system(size: 12))
                         .foregroundColor(.secondary)
                 }
@@ -29,7 +30,7 @@ public struct PermissionCenterView: View {
                     HStack(spacing: 5) {
                         Image(systemName: "arrow.clockwise")
                             .font(.system(size: 11))
-                        Text("Refresh Status")
+                        Text(l10n.text("Refresh Status", id: "Segarkan Status"))
                             .font(.system(size: 11, weight: .medium))
                     }
                 }

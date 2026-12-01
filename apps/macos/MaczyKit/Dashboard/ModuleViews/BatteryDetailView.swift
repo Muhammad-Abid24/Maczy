@@ -93,9 +93,9 @@ public struct BatteryDetailView: View {
                             .font(.system(size: 36))
                             .foregroundColor(MaczyDesignTokens.statusBlue)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Desktop Mac (AC Powered)")
+                            Text(l10n.text("Desktop Mac (AC Powered)", id: "Mac Desktop (Daya AC)"))
                                 .font(.system(size: 16, weight: .bold))
-                            Text("No internal battery installed. System running on direct power.")
+                            Text(l10n.text("No internal battery installed. System running on direct power.", id: "Tidak ada baterai internal. Sistem berjalan langsung dari daya listrik."))
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
                         }
@@ -110,7 +110,7 @@ public struct BatteryDetailView: View {
             // 4-Item Hardware Telemetry Grid
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                 TelemetryCard(
-                    title: "Maximum Health",
+                    title: l10n.text("Maximum Health", id: "Kesehatan Maksimal"),
                     value: "\(battery.maxCapacityPercent)%",
                     subtitle: battery.healthCondition.rawValue,
                     icon: "heart.fill",
@@ -118,25 +118,25 @@ public struct BatteryDetailView: View {
                 )
 
                 TelemetryCard(
-                    title: "Cycle Count",
+                    title: l10n.text("Cycle Count", id: "Jumlah Siklus"),
                     value: "\(battery.cycleCount)",
-                    subtitle: battery.isBatteryPresent ? "Design limit: 1000" : "N/A",
+                    subtitle: battery.isBatteryPresent ? l10n.text("Design limit: 1000", id: "Batas desain: 1000") : "N/A",
                     icon: "arrow.triangle.2.circlepath",
                     color: MaczyDesignTokens.brandPurple
                 )
 
                 TelemetryCard(
-                    title: "Cell Temperature",
+                    title: l10n.text("Cell Temperature", id: "Suhu Sel"),
                     value: battery.formattedTemperature,
-                    subtitle: battery.temperatureCelsius != nil ? "Optimal Thermal Range" : "Unavailable",
+                    subtitle: battery.temperatureCelsius != nil ? l10n.text("Optimal Thermal Range", id: "Rentang Suhu Optimal") : l10n.text("Unavailable", id: "Tidak Tersedia"),
                     icon: "thermometer.medium",
                     color: MaczyDesignTokens.statusOrange
                 )
 
                 TelemetryCard(
-                    title: "Voltage & Power",
+                    title: l10n.text("Voltage & Power", id: "Tegangan & Daya"),
                     value: battery.voltageMilliVolts != nil ? String(format: "%.2f V", Double(battery.voltageMilliVolts!) / 1000.0) : "—",
-                    subtitle: battery.amperageMilliAmps != nil ? "\(battery.amperageMilliAmps!) mA" : "Nominal",
+                    subtitle: battery.amperageMilliAmps != nil ? "\(battery.amperageMilliAmps!) mA" : l10n.text("Nominal", id: "Normal"),
                     icon: "bolt.fill",
                     color: MaczyDesignTokens.statusBlue
                 )
@@ -159,7 +159,7 @@ public struct BatteryDetailView: View {
                                 Circle()
                                     .fill(MaczyDesignTokens.statusGreen)
                                     .frame(width: 7, height: 7)
-                                Text("Effective: \(eff)% (Verified Readback)")
+                                Text(l10n.text("Effective: \(eff)% (Verified Readback)", id: "Efektif: \(eff)% (Terverifikasi)"))
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundColor(MaczyDesignTokens.brandPurple)
                             }
@@ -168,7 +168,7 @@ public struct BatteryDetailView: View {
                             .background(MaczyDesignTokens.brandPurple.opacity(0.1))
                             .cornerRadius(6)
                         } else if !chargeLimitManager.isSupported {
-                            Text("Safe Unsupported State")
+                            Text(l10n.text("Safe Unsupported State", id: "Mode Aman Tidak Didukung"))
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundColor(.secondary)
                                 .padding(.horizontal, 8)
@@ -178,7 +178,7 @@ public struct BatteryDetailView: View {
                         }
 
                         if let req = chargeLimitManager.requestedLimit, req != chargeLimitManager.effectiveLimit {
-                            Text("Requested: \(req)%")
+                            Text(l10n.text("Requested: \(req)%", id: "Diminta: \(req)%"))
                                 .font(.system(size: 10))
                                 .foregroundColor(.secondary)
                         }
@@ -191,16 +191,16 @@ public struct BatteryDetailView: View {
                         Image(systemName: "lock.shield.fill")
                             .foregroundColor(MaczyDesignTokens.statusOrange)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Hardware Write Test Safety Gate")
+                            Text(l10n.text("Hardware Write Test Safety Gate", id: "Gerbang Keamanan Kontrol Perangkat Keras"))
                                 .font(.system(size: 11, weight: .semibold))
-                            Text("Modifying physical SMC charging registers requires explicit user confirmation.")
+                            Text(l10n.text("Modifying physical SMC charging registers requires explicit user confirmation.", id: "Mengubah register pengisian SMC memerlukan konfirmasi eksplisit pengguna."))
                                 .font(.system(size: 10))
                                 .foregroundColor(.secondary)
                         }
                         Spacer()
-                        Button("Authorize Hardware Write Test") {
+                        Button(l10n.text("Authorize Hardware Write Test", id: "Izinkan Kontrol Perangkat Keras")) {
                             chargeLimitManager.setHardwareWriteApproved(true)
-                            gateNotice = "Hardware write tests authorized. Select a ceiling to apply to the batt daemon."
+                            gateNotice = l10n.text("Hardware write tests authorized. Select a ceiling to apply to the batt daemon.", id: "Kontrol perangkat keras diizinkan. Pilih batas untuk diterapkan ke daemon batt.")
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(MaczyDesignTokens.brandPurple)
@@ -213,13 +213,13 @@ public struct BatteryDetailView: View {
                     HStack {
                         Image(systemName: "checkmark.shield.fill")
                             .foregroundColor(MaczyDesignTokens.statusGreen)
-                        Text("Hardware Write Test Authorized (batt daemon connected)")
+                        Text(l10n.text("Hardware Write Test Authorized (batt daemon connected)", id: "Kontrol Perangkat Keras Diizinkan (daemon batt terhubung)"))
                             .font(.system(size: 11, weight: .medium))
                             .foregroundColor(MaczyDesignTokens.statusGreen)
                         Spacer()
-                        Button("Revoke Authorization") {
+                        Button(l10n.text("Revoke Authorization", id: "Cabut Izin")) {
                             chargeLimitManager.setHardwareWriteApproved(false)
-                            gateNotice = "Hardware write tests revoked. Fail-closed write gate active."
+                            gateNotice = l10n.text("Hardware write tests revoked. Fail-closed write gate active.", id: "Izin kontrol perangkat keras dicabut. Gerbang pengaman aktif.")
                         }
                         .buttonStyle(.plain)
                         .font(.system(size: 10))
@@ -236,9 +236,9 @@ public struct BatteryDetailView: View {
                             selectedLimit = pct
                             let res = appState.dispatch(.selectChargeLimit(percentage: pct))
                             if !res.ok {
-                                gateNotice = res.message ?? "Charge write controls gated."
+                                gateNotice = res.message ?? l10n.text("Charge write controls gated.", id: "Kontrol pengisian dibatasi.")
                             } else {
-                                gateNotice = "Charge ceiling set to \(pct)% (readback verified)."
+                                gateNotice = l10n.text("Charge ceiling set to \(pct)% (readback verified).", id: "Batas pengisian diatur ke \(pct)% (terverifikasi).")
                             }
                         }
                         .buttonStyle(.bordered)
@@ -253,7 +253,7 @@ public struct BatteryDetailView: View {
                         .foregroundColor(chargeLimitManager.effectiveLimit == selectedLimit ? MaczyDesignTokens.statusGreen : MaczyDesignTokens.statusOrange)
                         .padding(.top, 2)
                 } else if !chargeLimitManager.isSupported {
-                    Text("Hardware charge limit writes are unsupported on this device (desktop or no battery). Safe unsupported state active — telemetry monitoring remains operational.")
+                    Text(l10n.text("Hardware charge limit writes are unsupported on this device (desktop or no battery). Safe unsupported state active — telemetry monitoring remains operational.", id: "Pembatasan pengisian tidak didukung di perangkat ini (desktop atau tanpa baterai). Pemantauan telemetri tetap berjalan."))
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                         .padding(.top, 2)
@@ -267,22 +267,22 @@ public struct BatteryDetailView: View {
                             .font(.system(size: 15))
                         VStack(alignment: .leading, spacing: 5) {
                             HStack {
-                                Text("Battery (\(battery.stateOfCharge)%) is above active ceiling (\(eff)%)")
+                                Text(l10n.text("Battery (\(battery.stateOfCharge)%) is above active ceiling (\(eff)%)", id: "Baterai (\(battery.stateOfCharge)%) berada di atas batas aktif (\(eff)%)"))
                                     .font(.system(size: 12, weight: .bold))
                                     .foregroundColor(MaczyDesignTokens.statusOrange)
                                 Spacer()
                                 if chargeLimitManager.isHardwareWriteApproved && !chargeLimitManager.isAdapterEnabled {
                                     HStack(spacing: 4) {
                                         Circle().fill(MaczyDesignTokens.brandPurple).frame(width: 6, height: 6)
-                                        Text("Discharging to \(eff)%...")
+                                        Text(l10n.text("Discharging to \(eff)%...", id: "Menurunkan ke \(eff)%..."))
                                             .font(.system(size: 10, weight: .semibold))
                                             .foregroundColor(MaczyDesignTokens.brandPurple)
                                     }
                                 }
                             }
                             Text(chargeLimitManager.isHardwareWriteApproved
-                                 ? "Automatic charge limit is active. Charging is paused so battery lowers toward \(eff)%."
-                                 : "Authorize hardware write control above to automatically enforce the \(eff)% charge ceiling.")
+                                 ? l10n.text("Automatic charge limit is active. Charging is paused so battery lowers toward \(eff)%.", id: "Batas pengisian otomatis aktif. Pengisian dijeda agar baterai turun menuju \(eff)%.")
+                                 : l10n.text("Authorize hardware write control above to automatically enforce the \(eff)% charge ceiling.", id: "Izinkan kontrol perangkat keras di atas untuk menerapkan batas \(eff)% secara otomatis."))
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
                         }
@@ -300,16 +300,16 @@ public struct BatteryDetailView: View {
                     .foregroundColor(bypassActive ? MaczyDesignTokens.statusGreen : MaczyDesignTokens.statusOrange)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text(bypassActive ? "Power Bypass Active" : "Charge Limit ≠ Power Bypass")
+                        Text(bypassActive ? l10n.text("Power Bypass Active", id: "Bypass Daya Aktif") : l10n.text("Charge Limit ≠ Power Bypass", id: "Batas Pengisian ≠ Bypass Daya"))
                             .font(.system(size: 12, weight: .semibold))
                         Spacer()
-                        Text(bypassActive ? "Direct AC Power (0 mA battery draw)" : "Power Bypass: Standby")
+                        Text(bypassActive ? l10n.text("Direct AC Power (0 mA battery draw)", id: "Daya AC Langsung (0 mA baterai)") : l10n.text("Power Bypass: Standby", id: "Bypass Daya: Siaga"))
                             .font(.system(size: 10, weight: .bold))
                             .foregroundColor(bypassActive ? MaczyDesignTokens.statusGreen : .secondary)
                     }
                     Text(bypassActive
-                         ? "Battery reached your selected threshold. Mac is drawing power directly from the AC adapter without charging or draining the battery."
-                         : "Setting a charge ceiling is distinct from true hardware power bypass. Once the threshold is reached, Maczy engages AC power-path bypass.")
+                         ? l10n.text("Battery reached your selected threshold. Mac is drawing power directly from the AC adapter without charging or draining the battery.", id: "Baterai telah menyentuh batas yang dipilih. Mac mengambil daya langsung dari adaptor AC tanpa mengisi atau menguras baterai.")
+                         : l10n.text("Setting a charge ceiling is distinct from true hardware power bypass. Once the threshold is reached, Maczy engages AC power-path bypass.", id: "Menentukan batas pengisian berbeda dengan bypass daya perangkat keras. Saat batas tercapai, Maczy mengaktifkan bypass jalur daya AC."))
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                 }

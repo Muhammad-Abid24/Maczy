@@ -6,6 +6,7 @@ public struct UnlockDetailView: View {
     @ObservedObject var appState: AppState
     @ObservedObject var fallbackManager: NativeUnlockFallbackManager = .shared
     @ObservedObject var faceManager: FaceUnlockManager = .shared
+    @ObservedObject private var l10n = LocalizationManager.shared
 
     @State private var lastUnlockResult: UnlockExecutionResult?
     @State private var enrollmentMessage: String?
@@ -29,14 +30,14 @@ public struct UnlockDetailView: View {
                 // Header
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Smart Unlock — macOS Face Unlock & Session Security")
+                        Text(l10n.text("Smart Unlock — macOS Face Unlock & Session Security", id: "Smart Unlock — Face Unlock macOS & Keamanan Sesi"))
                             .font(.system(size: 18, weight: .bold))
-                        Text("Buka lockscreen macOS secara otomatis dengan pengenalan wajah kamera FaceTime. Touch ID, sandi, dan Apple Watch tetap aktif sebagai fallback.")
+                        Text(l10n.text("Automatically unlock the macOS lock screen using FaceTime camera face recognition. Touch ID, password, and Apple Watch remain active as fallbacks.", id: "Buka lockscreen macOS secara otomatis dengan pengenalan wajah kamera FaceTime. Touch ID, sandi, dan Apple Watch tetap aktif sebagai fallback."))
                             .font(.system(size: 11))
                             .foregroundColor(.secondary)
                     }
                     Spacer()
-                    Text(isFullyReady ? "SIAP DIGUNAKAN" : (faceManager.isSmartUnlockActive ? "BUTUH KONFIGURASI" : "NONAKTIF"))
+                    Text(isFullyReady ? l10n.text("READY", id: "SIAP DIGUNAKAN") : (faceManager.isSmartUnlockActive ? l10n.text("NEEDS SETUP", id: "BUTUH KONFIGURASI") : l10n.text("INACTIVE", id: "NONAKTIF")))
                         .font(.system(size: 10, weight: .bold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
@@ -51,10 +52,10 @@ public struct UnlockDetailView: View {
                         Image(systemName: "checklist")
                             .font(.system(size: 15))
                             .foregroundColor(MaczyDesignTokens.brandPurple)
-                        Text("Daftar Kesiapan Smart Unlock")
+                        Text(l10n.text("Smart Unlock Readiness Checklist", id: "Daftar Kesiapan Smart Unlock"))
                             .font(.system(size: 13, weight: .bold))
                         Spacer()
-                        Button("Refresh Status") {
+                        Button(l10n.text("Refresh Status", id: "Segarkan Status")) {
                             hasStoredPassword = SmartUnlockKeychain.shared.hasPassword()
                             isAccessibilityGranted = FaceUnlockManager.isAccessibilityGranted()
                         }

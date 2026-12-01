@@ -3,6 +3,7 @@ import SwiftUI
 public struct AlwaysOnDetailView: View {
     @ObservedObject var appState: AppState
     @ObservedObject private var alwaysOnManager: AlwaysOnManager
+    @ObservedObject private var l10n = LocalizationManager.shared
 
     public init(appState: AppState) {
         self.appState = appState
@@ -19,10 +20,10 @@ public struct AlwaysOnDetailView: View {
                         .foregroundColor(alwaysOnManager.isActive ? MaczyDesignTokens.statusOrange : .secondary)
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Always On Manager")
+                        Text(l10n.text("Always On Manager", id: "Pengelola Selalu Aktif"))
                             .font(.system(size: 18, weight: .bold))
 
-                        Text("Native IOPM power assertions preventing idle system & display sleep")
+                        Text(l10n.text("Native IOPM power assertions preventing idle system & display sleep", id: "Asersi daya IOPM native untuk mencegah sistem & layar masuk mode sleep"))
                             .font(.system(size: 11))
                             .foregroundColor(.secondary)
                     }
@@ -34,7 +35,7 @@ public struct AlwaysOnDetailView: View {
                             Circle()
                                 .fill(MaczyDesignTokens.statusGreen)
                                 .frame(width: 8, height: 8)
-                            Text("ACTIVE")
+                            Text(l10n.text("ACTIVE", id: "AKTIF"))
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundColor(MaczyDesignTokens.statusGreen)
                         }
@@ -47,7 +48,7 @@ public struct AlwaysOnDetailView: View {
                             Circle()
                                 .fill(Color.secondary)
                                 .frame(width: 8, height: 8)
-                            Text("IDLE")
+                            Text(l10n.text("IDLE", id: "SIAGA"))
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundColor(.secondary)
                         }
@@ -63,7 +64,7 @@ public struct AlwaysOnDetailView: View {
                     if let session = alwaysOnManager.activeSession {
                         HStack(alignment: .center) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("REMAINING TIME")
+                                Text(l10n.text("REMAINING TIME", id: "SISA WAKTU"))
                                     .font(.system(size: 10, weight: .bold))
                                     .foregroundColor(.secondary)
 
@@ -85,7 +86,7 @@ public struct AlwaysOnDetailView: View {
                                     HStack(spacing: 6) {
                                         Image(systemName: "stop.fill")
                                             .font(.system(size: 10))
-                                        Text("End Session")
+                                        Text(l10n.text("End Session", id: "Akhiri Sesi"))
                                             .font(.system(size: 12, weight: .semibold))
                                     }
                                     .padding(.horizontal, 12)
@@ -98,9 +99,9 @@ public struct AlwaysOnDetailView: View {
                     } else {
                         HStack(alignment: .center) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("System Sleep Normal")
+                                Text(l10n.text("System Sleep Normal", id: "Mode Sleep Sistem Normal"))
                                     .font(.system(size: 14, weight: .semibold))
-                                Text("Mode ready: \(alwaysOnManager.currentMode.displayName) — \(alwaysOnManager.currentMode.description)")
+                                Text(l10n.text("Mode ready: \(alwaysOnManager.currentMode.displayName) — \(alwaysOnManager.currentMode.description)", id: "Mode siap: \(alwaysOnManager.currentMode.displayName) — \(alwaysOnManager.currentMode.description)"))
                                     .font(.system(size: 11))
                                     .foregroundColor(.secondary)
 
@@ -125,7 +126,7 @@ public struct AlwaysOnDetailView: View {
                                 HStack(spacing: 6) {
                                     Image(systemName: "play.fill")
                                         .font(.system(size: 10))
-                                    Text("Start Always On")
+                                    Text(l10n.text("Start Always On", id: "Mulai Selalu Aktif"))
                                         .font(.system(size: 12, weight: .semibold))
                                 }
                                 .padding(.horizontal, 14)
@@ -147,20 +148,20 @@ public struct AlwaysOnDetailView: View {
 
                 // Mode Selector
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Assertion Mode")
+                    Text(l10n.text("Assertion Mode", id: "Mode Asersi"))
                         .font(.system(size: 12, weight: .semibold))
 
                     HStack(spacing: 10) {
                         modeButton(
-                            title: "System & Display",
-                            subtitle: "Display stays on, system awake",
+                            title: l10n.text("System & Display", id: "Sistem & Layar"),
+                            subtitle: l10n.text("Display stays on, system awake", id: "Layar tetap menyala, sistem aktif"),
                             icon: "display",
                             mode: .systemAndDisplay
                         )
 
                         modeButton(
-                            title: "System Only",
-                            subtitle: "Display may sleep, background awake",
+                            title: l10n.text("System Only", id: "Sistem Saja"),
+                            subtitle: l10n.text("Display may sleep, background awake", id: "Layar bisa redup, proses tetap aktif"),
                             icon: "cpu",
                             mode: .systemOnly
                         )
@@ -169,7 +170,7 @@ public struct AlwaysOnDetailView: View {
 
                 // Preset Grid
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Duration Presets")
+                    Text(l10n.text("Duration Presets", id: "Preset Durasi"))
                         .font(.system(size: 12, weight: .semibold))
 
                     HStack(spacing: 8) {
@@ -177,7 +178,7 @@ public struct AlwaysOnDetailView: View {
                         presetButton(title: "30m", minutes: 30)
                         presetButton(title: "1h", minutes: 60)
                         presetButton(title: "2h", minutes: 120)
-                        presetButton(title: "Indefinite", minutes: nil)
+                        presetButton(title: l10n.text("Indefinite", id: "Tanpa Batas"), minutes: nil)
                     }
                 }
 
@@ -187,16 +188,16 @@ public struct AlwaysOnDetailView: View {
                         Image(systemName: "shield.lefthalf.filled")
                             .font(.system(size: 13))
                             .foregroundColor(MaczyDesignTokens.brandPurple)
-                        Text("Hardware Safety Guardrails")
+                        Text(l10n.text("Hardware Safety Guardrails", id: "Pengaman Perangkat Keras"))
                             .font(.system(size: 12, weight: .semibold))
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
                         guardrailRow(
                             icon: "thermometer.sun.fill",
-                            title: "Thermal Protection",
-                            desc: "Auto-releases assertion when SoC thermal state reaches Serious or Critical.",
-                            badge: "Serious / Critical Cutoff",
+                            title: l10n.text("Thermal Protection", id: "Perlindungan Suhu"),
+                            desc: l10n.text("Auto-releases assertion when SoC thermal state reaches Serious or Critical.", id: "Melepas asersi otomatis saat suhu SoC mencapai level Serius atau Kritis."),
+                            badge: l10n.text("Serious / Critical Cutoff", id: "Batas Serius / Kritis"),
                             badgeColor: MaczyDesignTokens.statusRed
                         )
 
@@ -204,9 +205,9 @@ public struct AlwaysOnDetailView: View {
 
                         guardrailRow(
                             icon: "battery.25",
-                            title: "Low Battery Protection",
-                            desc: "Auto-cancels when discharging below 15% to safeguard battery longevity.",
-                            badge: "≤ 15% Cutoff",
+                            title: l10n.text("Low Battery Protection", id: "Perlindungan Baterai Lemah"),
+                            desc: l10n.text("Auto-cancels when discharging below 15% to safeguard battery longevity.", id: "Membatalkan otomatis saat baterai di bawah 15% untuk menjaga usia baterai."),
+                            badge: l10n.text("≤ 15% Cutoff", id: "Batas ≤ 15%"),
                             badgeColor: MaczyDesignTokens.statusOrange
                         )
 
@@ -214,9 +215,9 @@ public struct AlwaysOnDetailView: View {
 
                         guardrailRow(
                             icon: "laptopcomputer",
-                            title: "Clamshell Lid Policy",
-                            desc: "Respects native macOS sleep when laptop lid is closed without external display.",
-                            badge: "Hardware Safe",
+                            title: l10n.text("Clamshell Lid Policy", id: "Kebijakan Tutup Laptop"),
+                            desc: l10n.text("Respects native macOS sleep when laptop lid is closed without external display.", id: "Mengikuti sleep bawaan macOS saat layar laptop ditutup tanpa monitor eksternal."),
+                            badge: l10n.text("Hardware Safe", id: "Aman Perangkat"),
                             badgeColor: MaczyDesignTokens.statusGreen
                         )
                     }

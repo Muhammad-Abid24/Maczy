@@ -84,6 +84,7 @@ struct PermissionCard: View {
     let onGrant: () -> Void
     let onOpenSettings: () -> Void
     let onConfirmGranted: () -> Void
+    @ObservedObject private var l10n = LocalizationManager.shared
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
@@ -102,7 +103,7 @@ struct PermissionCard: View {
                         .font(.system(size: 13, weight: .semibold))
 
                     // Associated Module tag
-                    Text(PermissionManager.shared.associatedModule(for: permission).displayName)
+                    Text(PermissionManager.shared.associatedModule(for: permission).localizedDisplayName)
                         .font(.system(size: 10))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
@@ -133,24 +134,24 @@ struct PermissionCard: View {
 
                 HStack(spacing: 8) {
                     if state == .granted {
-                        Text("Authorization active")
+                        Text(l10n.text("Authorization active", id: "Izin aktif"))
                             .font(.system(size: 11))
                             .foregroundColor(MaczyDesignTokens.statusGreen)
                     } else {
-                        Button("Request Access") {
+                        Button(l10n.text("Request Access", id: "Minta Akses")) {
                             onGrant()
                         }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.small)
                         .tint(MaczyDesignTokens.brandPurple)
 
-                        Button("Open Settings") {
+                        Button(l10n.text("Open Settings", id: "Buka Pengaturan")) {
                             onOpenSettings()
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
 
-                        Button("Confirm Granted") {
+                        Button(l10n.text("Confirm Granted", id: "Konfirmasi Diberikan")) {
                             onConfirmGranted()
                         }
                         .buttonStyle(.plain)
@@ -184,10 +185,10 @@ struct PermissionCard: View {
 
     private func statusLabel(for s: PermissionState) -> String {
         switch s {
-        case .granted: return "Granted"
-        case .denied: return "Denied"
-        case .restricted: return "Restricted"
-        case .notDetermined: return "Not Requested"
+        case .granted: return l10n.text("Granted", id: "Diizinkan")
+        case .denied: return l10n.text("Denied", id: "Ditolak")
+        case .restricted: return l10n.text("Restricted", id: "Dibatasi")
+        case .notDetermined: return l10n.text("Not Requested", id: "Belum Diminta")
         }
     }
 

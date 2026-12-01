@@ -421,4 +421,95 @@ final class BatteryMonitoringTests: XCTestCase {
         XCTAssertEqual(ChargingState.discharging.rawValue, "Discharging")
         XCTAssertEqual(ChargingState.charged.rawValue, "Fully Charged")
     }
+
+    @MainActor
+    func testEnforceChargeLimitStopsAtCeilingAndResumesWithHysteresis() {
+        let suiteName = "com.maczy.test.enforce.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let mockBackend = MockChargeLimitBackend(isSupported: true, isDaemonAvailable: true)
+        let manager = ChargeLimitManager(backend: mockBackend, userDefaults: defaults, initiallyApproved: true)
+
+        _ = manager.setChargeLimit(80)
+        XCTAssertEqual(manager.effectiveLimit, 80)
+
+        // Below 80%: adapter & charging stay enabled so Mac charges toward 80%
+        let at75 = BatterySnapshot(
+            isBatteryPresent: true,
+            stateOfCharge: 75,
+            powerSource: .acPower,
+            chargingState: .charging
+        )
+        manager.enforceChargeLimit(snapshot: at75)
+        XCTAssertTrue(manager.isAdapterEnabled)
+        XCTAssertTrue(mockBackend.simulatedAdapterEnabled)
+        XCTAssertTrue(mockBackend.simulatedChargingEnabled)
+        XCTAssertFalse(manager.isPowerBypassEngaged)
+
+        // Reaches 80%: Power Bypass engaged (adapter enabled for direct AC power, charging disabled)
+        let at80 = BatterySnapshot(
+            isBatteryPresent: true,
+            stateOfCharge: 80,
+            powerSource: .acPower,
+            chargingState: .notCharging
+        )
+        manager.enforceChargeLimit(snapshot: at80)
+        XCTAssertTrue(manager.isAdapterEnabled)
+        XCTAssertTrue(mockBackend.simulatedAdapterEnabled)
+        XCTAssertFalse(mockBackend.simulatedChargingEnabled)
+        XCTAssertTrue(manager.isPowerBypassEngaged)
+        XCTAssertTrue(manager.isPowerBypassActive(snapshot: at80))
+
+        // Above 80% (overshoot to 85%): adapter temporarily disabled to discharge back to 80%
+        let at85 = BatterySnapshot(
+            isBatteryPresent: true,
+            stateOfCharge: 85,
+            powerSource: .acPower,
+            chargingState: .charging
+        )
+        manager.enforceChargeLimit(snapshot: at85)
+        XCTAssertFalse(manager.isAdapterEnabled)
+        XCTAssertFalse(mockBackend.simulatedAdapterEnabled)
+        XCTAssertFalse(manager.isPowerBypassEngaged)
+
+        // Returns down to 80%: adapter immediately re-enables in Power Bypass mode
+        manager.enforceChargeLimit(snapshot: at80)
+        XCTAssertTrue(manager.isAdapterEnabled)
+        XCTAssertTrue(mockBackend.simulatedAdapterEnabled)
+        XCTAssertFalse(mockBackend.simulatedChargingEnabled)
+        XCTAssertTrue(manager.isPowerBypassEngaged)
+
+        // Setting 100% re-enables full charging
+        _ = manager.setChargeLimit(100)
+        manager.enforceChargeLimit(snapshot: at80)
+        XCTAssertTrue(manager.isAdapterEnabled)
+        XCTAssertTrue(mockBackend.simulatedChargingEnabled)
+        XCTAssertFalse(manager.isPowerBypassEngaged)
+
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    @MainActor
+    func testEnforceChargeLimitKeepsAdapterEnabledWhenChargingKeyFails() {
+        let suiteName = "com.maczy.test.fallback.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let mockBackend = MockChargeLimitBackend(isSupported: true, isDaemonAvailable: true)
+        mockBackend.failChargingWrites = true
+        let manager = ChargeLimitManager(backend: mockBackend, userDefaults: defaults, initiallyApproved: true)
+
+        _ = manager.setChargeLimit(95)
+
+        let at95 = BatterySnapshot(
+            isBatteryPresent: true,
+            stateOfCharge: 95,
+            powerSource: .acPower,
+            chargingState: .notCharging
+        )
+        manager.enforceChargeLimit(snapshot: at95)
+        XCTAssertTrue(manager.isAdapterEnabled)
+        XCTAssertTrue(mockBackend.simulatedAdapterEnabled)
+        XCTAssertFalse(manager.isPowerBypassEngaged)
+        XCTAssertTrue(manager.statusMessage.contains("batt daemon"))
+
+        defaults.removePersistentDomain(forName: suiteName)
+    }
 }

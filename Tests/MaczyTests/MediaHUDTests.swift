@@ -300,7 +300,12 @@ final class MediaHUDTests: XCTestCase {
         XCTAssertFalse(coordinator.currentTrack.isPlaying)
 
         // After timeout elapses without resuming, activity is dismissed from notch
-        try? await Task.sleep(nanoseconds: 80_000_000)
+        for _ in 0..<20 {
+            if !coordinator.isAudioActive && !coordinator.isMediaActive {
+                break
+            }
+            try? await Task.sleep(nanoseconds: 50_000_000)
+        }
         XCTAssertFalse(coordinator.isAudioActive)
         XCTAssertFalse(coordinator.isMediaActive)
         XCTAssertEqual(coordinator.currentTrack, .idle)

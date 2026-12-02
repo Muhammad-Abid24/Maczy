@@ -13,11 +13,20 @@ public enum CaptureSubTab: String, CaseIterable, Identifiable {
         case .recording: return "record.circle"
         }
     }
+
+    @MainActor
+    public var localizedTitle: String {
+        switch self {
+        case .capture: return L10n.t("Screenshot Capture", id: "Tangkapan Layar")
+        case .recording: return L10n.t("Screen Recording", id: "Rekaman Layar")
+        }
+    }
 }
 
 /// Unified Dashboard view for Capture and Recording, strictly separating Screenshot and Video Recording configurations.
 public struct CaptureDetailView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject private var l10n = LocalizationManager.shared
 
     @State private var activeTab: CaptureSubTab = .capture
 
@@ -44,9 +53,9 @@ public struct CaptureDetailView: View {
             // Header
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Capture & Recording")
+                    Text(MaczyModuleId.captureAndRecording.localizedDisplayName)
                         .font(.system(size: 20, weight: .bold))
-                    Text("Capture pixel-perfect screenshots with OCR or record hardware-accelerated screen video.")
+                    Text(l10n.text("Capture pixel-perfect screenshots with OCR or record hardware-accelerated screen video.", id: "Ambil tangkapan layar presisi dengan OCR atau rekam video layar dengan akselerasi perangkat keras."))
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                 }
@@ -58,7 +67,7 @@ public struct CaptureDetailView: View {
                         Circle()
                             .fill(MaczyDesignTokens.statusGreen)
                             .frame(width: 7, height: 7)
-                        Text("Permission Granted")
+                        Text(l10n.text("Permission Granted", id: "Izin Diberikan"))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundColor(MaczyDesignTokens.statusGreen)
                     }
@@ -75,9 +84,9 @@ public struct CaptureDetailView: View {
             }
 
             // MARK: - Dedicated Sub-Navigation Tabs
-            Picker("Section", selection: $activeTab) {
+            Picker(l10n.text("Section", id: "Bagian"), selection: $activeTab) {
                 ForEach(CaptureSubTab.allCases) { tab in
-                    Label(tab.rawValue, systemImage: tab.iconName).tag(tab)
+                    Label(tab.localizedTitle, systemImage: tab.iconName).tag(tab)
                 }
             }
             .pickerStyle(.segmented)

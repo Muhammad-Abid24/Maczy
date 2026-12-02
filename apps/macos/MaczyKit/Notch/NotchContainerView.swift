@@ -12,6 +12,7 @@ public struct NotchContainerView: View {
     @ObservedObject var clipboardManager: ClipboardManager = .shared
     @ObservedObject var windowSnapManager: WindowSnapManager = .shared
     @ObservedObject var twsCoordinator: TWSNotchCoordinator = .shared
+    @ObservedObject private var l10n = LocalizationManager.shared
 
     public init(coordinator: NotchCoordinator) {
         self.coordinator = coordinator
@@ -411,7 +412,7 @@ public struct NotchContainerView: View {
             HStack(spacing: 10) {
                 NotchActionButton(
                     icon: "camera.viewfinder",
-                    title: "Capture Area",
+                    title: l10n.text("Capture Area", id: "Tangkap Area"),
                     color: MaczyDesignTokens.brandPurple
                 ) {
                     _ = appState.dispatch(.captureScreenshot(mode: "area"))
@@ -419,7 +420,7 @@ public struct NotchContainerView: View {
 
                 NotchActionButton(
                     icon: appState.isRecordingScreen ? "stop.circle.fill" : "record.circle",
-                    title: appState.isRecordingScreen ? "Stop" : "Record Display",
+                    title: appState.isRecordingScreen ? l10n.text("Stop", id: "Berhenti") : l10n.text("Record Display", id: "Rekam Layar"),
                     color: MaczyDesignTokens.statusRed
                 ) {
                     if appState.isRecordingScreen {
@@ -431,7 +432,7 @@ public struct NotchContainerView: View {
 
                 NotchActionButton(
                     icon: "cup.and.saucer.fill",
-                    title: appState.alwaysOnManager.isActive ? "Awake (\(appState.alwaysOnManager.formattedRemainingTime))" : "Always On",
+                    title: appState.alwaysOnManager.isActive ? l10n.text("Awake (\(appState.alwaysOnManager.formattedRemainingTime))", id: "Aktif (\(appState.alwaysOnManager.formattedRemainingTime))") : l10n.text("Always On", id: "Selalu Aktif"),
                     color: appState.alwaysOnManager.isActive ? MaczyDesignTokens.statusGreen : MaczyDesignTokens.statusOrange
                 ) {
                     if appState.alwaysOnManager.isActive {
@@ -443,7 +444,7 @@ public struct NotchContainerView: View {
 
                 NotchActionButton(
                     icon: "doc.on.clipboard",
-                    title: "Clip (\(clipboardManager.items.count))",
+                    title: l10n.text("Clip (\(clipboardManager.items.count))", id: "Klip (\(clipboardManager.items.count))"),
                     color: MaczyDesignTokens.statusBlue
                 ) {
                     if let first = clipboardManager.items.first {
@@ -453,7 +454,7 @@ public struct NotchContainerView: View {
 
                 NotchActionButton(
                     icon: "lock.fill",
-                    title: "Lock",
+                    title: l10n.text("Lock", id: "Kunci"),
                     color: MaczyDesignTokens.statusRed
                 ) {
                     _ = appState.dispatch(.lockScreen)
@@ -518,11 +519,11 @@ public struct NotchContainerView: View {
                 Circle()
                     .fill(MaczyDesignTokens.statusGreen)
                     .frame(width: 6, height: 6)
-                Text("Maczy System Nominal • Local-First")
+                Text(l10n.text("Maczy System Nominal • Local-First", id: "Sistem Maczy Normal • Local-First"))
                     .font(.system(size: 10))
                     .foregroundColor(.white.opacity(0.6))
                 Spacer()
-                Text("Click outside to collapse • ⌘⇧N")
+                Text(l10n.text("Click outside to collapse • ⌘⇧N", id: "Klik di luar untuk menutup • ⌘⇧N"))
                     .font(.system(size: 9))
                     .foregroundColor(.white.opacity(0.4))
             }
@@ -804,6 +805,7 @@ struct NowPlayingEqualizerView: View {
 /// Notchy-style expanded Now Playing card with artwork + app badge, interactive seekbar, and transport controls.
 private struct NotchyNowPlayingCard: View {
     @ObservedObject var mediaCoordinator: MediaHUDCoordinator
+    @ObservedObject private var l10n = LocalizationManager.shared
     @State private var isDraggingSeekbar: Bool = false
     @State private var dragProgress: CGFloat = 0.0
     @State private var isHoveringSeekbar: Bool = false
@@ -944,7 +946,7 @@ private struct NotchyNowPlayingCard: View {
                     Button {
                         mediaCoordinator.openSoundMixer()
                     } label: {
-                        Label("Sound Mixer", systemImage: "slider.horizontal.3")
+                        Label(l10n.text("Sound Mixer", id: "Pengatur Suara"), systemImage: "slider.horizontal.3")
                     }
 
                     Divider()
@@ -952,7 +954,7 @@ private struct NotchyNowPlayingCard: View {
                     Button {
                         mediaCoordinator.dismissNowPlaying()
                     } label: {
-                        Label("Dismiss Now Playing", systemImage: "xmark")
+                        Label(l10n.text("Dismiss Now Playing", id: "Tutup Now Playing"), systemImage: "xmark")
                     }
                 } label: {
                     ZStack {
@@ -1026,7 +1028,7 @@ private struct NotchyNowPlayingCard: View {
                         Label("AirPlay...", systemImage: "airplayaudio")
                     }
 
-                    Button("Sound Settings...") {
+                    Button(l10n.text("Sound Settings...", id: "Pengaturan Suara...")) {
                         mediaCoordinator.openSoundSettings()
                     }
                 } label: {

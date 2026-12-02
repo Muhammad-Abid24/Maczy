@@ -5,6 +5,7 @@ import SwiftUI
 public struct MenuBarView: View {
     @ObservedObject var appState: AppState
     @StateObject private var viewModel = MenuBarViewModel()
+    @ObservedObject private var l10n = LocalizationManager.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @MainActor
@@ -28,6 +29,7 @@ public struct MenuBarView: View {
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
                 Spacer()
+                LanguageSwitcherPill(compact: true)
                 Text("v0.1.0")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .padding(.horizontal, 6)
@@ -71,7 +73,7 @@ public struct MenuBarView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     // 1. Capture & Recording
                     MenuBarModuleSection(
-                        title: "Capture & Recording",
+                        title: MaczyModuleId.captureAndRecording.localizedDisplayName,
                         icon: "camera.viewfinder",
                         statusText: appState.status(for: .captureAndRecording)?.runtimeState
                             .rawValue ?? "Idle",
@@ -80,7 +82,7 @@ public struct MenuBarView: View {
                     ) {
                         HStack(spacing: 6) {
                             MenuBarButton(
-                                title: "Area",
+                                title: l10n.text("Area", id: "Area"),
                                 shortcut: "⌘⇧1",
                                 accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarBtnCaptureArea,
                                 accessibilityHint: "Capture selected area of screen"
@@ -89,7 +91,7 @@ public struct MenuBarView: View {
                                     .captureScreenshot(mode: "area"), on: appState)
                             }
                             MenuBarButton(
-                                title: "Window",
+                                title: l10n.text("Window", id: "Jendela"),
                                 shortcut: "⌘⇧2",
                                 accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarBtnCaptureWindow,
                                 accessibilityHint: "Capture selected window"
@@ -98,7 +100,7 @@ public struct MenuBarView: View {
                                     .captureScreenshot(mode: "window"), on: appState)
                             }
                             MenuBarButton(
-                                title: "Full",
+                                title: l10n.text("Full", id: "Penuh"),
                                 shortcut: "⌘⇧3",
                                 accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarBtnCaptureFullscreen,
                                 accessibilityHint: "Capture entire screen"
@@ -107,7 +109,7 @@ public struct MenuBarView: View {
                                     .captureScreenshot(mode: "fullscreen"), on: appState)
                             }
                             MenuBarButton(
-                                title: "Record",
+                                title: l10n.text("Record", id: "Rekam"),
                                 shortcut: "⌘⇧R",
                                 accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarBtnCaptureRecord,
                                 accessibilityHint: "Start or stop screen recording"
@@ -132,7 +134,7 @@ public struct MenuBarView: View {
                         : MaczyDesignTokens.statusOrange
 
                     MenuBarModuleSection(
-                        title: "Battery Guardian",
+                        title: MaczyModuleId.batteryGuardian.localizedDisplayName,
                         icon: battery.batteryIconName,
                         statusText: batteryStatusText,
                         statusColor: batteryStatusColor,
@@ -140,12 +142,12 @@ public struct MenuBarView: View {
                     ) {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text("Charge Ceiling (80 - 100%):")
+                                Text(l10n.text("Charge Ceiling (80 - 100%):", id: "Batas Pengisian (80 - 100%):"))
                                     .font(.system(size: 10))
                                     .foregroundColor(.secondary)
                                 Spacer()
                                 if let eff = appState.chargeLimitManager.effectiveLimit {
-                                    Text("\(eff)% Active")
+                                    Text(l10n.text("\(eff)% Active", id: "\(eff)% Aktif"))
                                         .font(.system(size: 9, weight: .semibold))
                                         .foregroundColor(MaczyDesignTokens.brandPurple)
                                 }
@@ -167,7 +169,7 @@ public struct MenuBarView: View {
 
                     // 3. Dynamic Notch
                     MenuBarModuleSection(
-                        title: "Dynamic Notch",
+                        title: MaczyModuleId.dynamicNotch.localizedDisplayName,
                         icon: "macbook.gen2",
                         statusText: appState.status(for: .dynamicNotch)?.runtimeState.rawValue
                             ?? "Idle",
@@ -175,12 +177,12 @@ public struct MenuBarView: View {
                         accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarSection(.dynamicNotch)
                     ) {
                         HStack {
-                            Text("Virtual Island & Contextual HUD")
+                            Text(l10n.text("Virtual Island & Contextual HUD", id: "Virtual Island & HUD Kontekstual"))
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
                             Spacer()
                             MenuBarButton(
-                                title: "Toggle",
+                                title: l10n.text("Toggle", id: "Buka/Tutup"),
                                 shortcut: "⌘⇧N",
                                 accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarBtnNotchToggle,
                                 accessibilityHint: "Expand or collapse Dynamic Notch overlay"
@@ -192,19 +194,22 @@ public struct MenuBarView: View {
 
                     // 4. Smart Unlock (CRITICAL Gated Status)
                     MenuBarModuleSection(
-                        title: "Smart Unlock",
+                        title: MaczyModuleId.smartUnlock.localizedDisplayName,
                         icon: "lock.trianglebadge.exclamationmark",
-                        statusText: "Gated (MZ-023)",
+                        statusText: l10n.text("Gated (MZ-023)", id: "Terkunci (MZ-023)"),
                         statusColor: MaczyDesignTokens.statusRed,
                         accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarSection(.smartUnlock)
                     ) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(
-                                "macOS Lock Screen Face Unlock feasibility research. Native Touch ID/password fallback preserved."
+                                l10n.text(
+                                    "macOS Lock Screen Face Unlock feasibility research. Native Touch ID/password fallback preserved.",
+                                    id: "Riset kelayakan Face Unlock Layar Kunci macOS. Touch ID/kata sandi bawaan tetap terjaga."
+                                )
                             )
                             .font(.system(size: 10))
                             .foregroundColor(.secondary)
-                            Button("Check Feasibility Status") {
+                            Button(l10n.text("Check Feasibility Status", id: "Cek Status Kelayakan")) {
                                 _ = viewModel.executeAction(.triggerSessionUnlock, on: appState)
                             }
                             .buttonStyle(.bordered)
@@ -217,19 +222,19 @@ public struct MenuBarView: View {
 
                     // 5. Updates
                     MenuBarModuleSection(
-                        title: "Updates",
+                        title: MaczyModuleId.updates.localizedDisplayName,
                         icon: "arrow.triangle.2.circlepath",
                         statusText: "Sparkle EdDSA",
                         statusColor: MaczyDesignTokens.statusBlue,
                         accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarSection(.updates)
                     ) {
                         HStack {
-                            Text("Channel: Stable")
+                            Text(l10n.text("Channel: Stable", id: "Kanal: Stabil"))
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
                             Spacer()
                             MenuBarButton(
-                                title: "Check Updates",
+                                title: l10n.text("Check Updates", id: "Cek Pembaruan"),
                                 shortcut: "⌘U",
                                 accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarBtnUpdatesCheck,
                                 accessibilityHint: "Check for signed updates with Sparkle 2 EdDSA"
@@ -241,9 +246,9 @@ public struct MenuBarView: View {
 
                     // 6. Always On
                     MenuBarModuleSection(
-                        title: "Always On",
+                        title: MaczyModuleId.alwaysOn.localizedDisplayName,
                         icon: "sun.max.fill",
-                        statusText: appState.alwaysOnManager.isActive ? "\(appState.alwaysOnManager.currentMode == .systemOnly ? "[Sys] " : "")\(appState.alwaysOnManager.formattedRemainingTime)" : (appState.alwaysOnManager.currentMode == .systemOnly ? "System Only" : "Idle"),
+                        statusText: appState.alwaysOnManager.isActive ? "\(appState.alwaysOnManager.currentMode == .systemOnly ? "[Sys] " : "")\(appState.alwaysOnManager.formattedRemainingTime)" : (appState.alwaysOnManager.currentMode == .systemOnly ? l10n.text("System Only", id: "Sistem Saja") : l10n.text("Idle", id: "Siaga")),
                         statusColor: appState.alwaysOnManager.isActive ? MaczyDesignTokens.statusOrange : .secondary,
                         accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarSection(.alwaysOn)
                     ) {
@@ -252,7 +257,7 @@ public struct MenuBarView: View {
                                 Button(action: {
                                     appState.alwaysOnManager.setMode(.systemAndDisplay)
                                 }) {
-                                    Text("Display & System")
+                                    Text(l10n.text("Display & System", id: "Layar & Sistem"))
                                         .font(.system(size: 9, weight: appState.alwaysOnManager.currentMode == .systemAndDisplay ? .bold : .regular))
                                         .padding(.horizontal, 5)
                                         .padding(.vertical, 2)
@@ -265,7 +270,7 @@ public struct MenuBarView: View {
                                 Button(action: {
                                     appState.alwaysOnManager.setMode(.systemOnly)
                                 }) {
-                                    Text("System Only")
+                                    Text(l10n.text("System Only", id: "Sistem Saja"))
                                         .font(.system(size: 9, weight: appState.alwaysOnManager.currentMode == .systemOnly ? .bold : .regular))
                                         .padding(.horizontal, 5)
                                         .padding(.vertical, 2)
@@ -310,7 +315,7 @@ public struct MenuBarView: View {
                                 }
                                 if appState.alwaysOnManager.isActive {
                                     MenuBarButton(
-                                        title: "Stop",
+                                        title: l10n.text("Stop", id: "Berhenti"),
                                         accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarBtnAlwaysOnStop,
                                         accessibilityHint: "Release power assertions and allow normal sleep"
                                     ) {
@@ -323,19 +328,19 @@ public struct MenuBarView: View {
 
                     // 7. System Cleaner
                     MenuBarModuleSection(
-                        title: "System Cleaner",
+                        title: MaczyModuleId.systemCleaner.localizedDisplayName,
                         icon: "sparkles",
-                        statusText: "Mole-inspired Scanner",
+                        statusText: l10n.text("Safe Cache Scanner", id: "Pemindai Cache Aman"),
                         statusColor: MaczyDesignTokens.brandLavender,
                         accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarSection(.systemCleaner)
                     ) {
                         HStack {
-                            Text("Safe, read-only cache analyzer")
+                            Text(l10n.text("Safe, read-only cache analyzer", id: "Penganalisis cache read-only yang aman"))
                                 .font(.system(size: 11))
                                 .foregroundColor(.secondary)
                             Spacer()
                             MenuBarButton(
-                                title: "Scan",
+                                title: l10n.text("Scan", id: "Pindai"),
                                 shortcut: "⌘⇧C",
                                 accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarBtnCleanerScan,
                                 accessibilityHint: "Initiate read-only safe cache scan"
@@ -361,7 +366,7 @@ public struct MenuBarView: View {
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "macwindow")
-                            Text("Open Maczy Dashboard")
+                            Text(l10n.text("Open Maczy Dashboard", id: "Buka Dasbor Maczy"))
                         }
                         .font(.system(size: 12))
                     }
@@ -379,7 +384,7 @@ public struct MenuBarView: View {
                 .padding(.vertical, 6)
 
                 HStack {
-                    Button("Preferences...") {
+                    Button(l10n.text("Preferences...", id: "Preferensi...")) {
                         NSApp.activate(ignoringOtherApps: true)
                     }
                     .buttonStyle(.plain)
@@ -400,7 +405,7 @@ public struct MenuBarView: View {
                     .padding(.vertical, 2)
 
                 HStack {
-                    Button("Quit Maczy") {
+                    Button(l10n.text("Quit Maczy", id: "Keluar dari Maczy")) {
                         NSApplication.shared.terminate(nil)
                     }
                     .buttonStyle(.plain)

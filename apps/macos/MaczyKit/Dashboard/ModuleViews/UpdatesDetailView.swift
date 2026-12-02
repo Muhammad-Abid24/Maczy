@@ -2,6 +2,7 @@ import SwiftUI
 
 public struct UpdatesDetailView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject private var l10n = LocalizationManager.shared
 
     public init(appState: AppState) {
         self.appState = appState
@@ -21,10 +22,10 @@ public struct UpdatesDetailView: View {
                         .foregroundColor(MaczyDesignTokens.brandPurple)
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Software Updates")
+                        Text(l10n.text("Software Updates", id: "Pembaruan Perangkat Lunak"))
                             .font(.system(size: 18, weight: .bold))
 
-                        Text("Sparkle 2 EdDSA Cryptographically Verified Distribution")
+                        Text(l10n.text("Sparkle 2 EdDSA Cryptographically Verified Distribution", id: "Distribusi Terverifikasi Kriptografi Sparkle 2 EdDSA"))
                             .font(.system(size: 11))
                             .foregroundColor(.secondary)
                     }
@@ -50,9 +51,9 @@ public struct UpdatesDetailView: View {
                     case .idle:
                         HStack {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Update Status")
+                                Text(l10n.text("Update Status", id: "Status Pembaruan"))
                                     .font(.system(size: 14, weight: .semibold))
-                                Text(updateManager.lastCheckedDate.map { "Last checked: \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Not checked yet in this session")
+                                Text(updateManager.lastCheckedDate.map { l10n.text("Last checked: \($0.formatted(date: .abbreviated, time: .shortened))", id: "Terakhir diperiksa: \($0.formatted(date: .abbreviated, time: .shortened))") } ?? l10n.text("Not checked yet in this session", id: "Belum diperiksa pada sesi ini"))
                                     .font(.system(size: 11))
                                     .foregroundColor(.secondary)
                             }
@@ -65,9 +66,9 @@ public struct UpdatesDetailView: View {
                             ProgressView()
                                 .controlSize(.small)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Checking for updates...")
+                                Text(l10n.text("Checking for updates...", id: "Memeriksa pembaruan..."))
                                     .font(.system(size: 13, weight: .semibold))
-                                Text("Querying \(updateManager.selectedChannel.displayName) channel appcast feed")
+                                Text(l10n.text("Querying \(updateManager.selectedChannel.displayName) channel appcast feed", id: "Mengambil feed appcast kanal \(updateManager.selectedChannel.displayName)"))
                                     .font(.system(size: 10))
                                     .foregroundColor(.secondary)
                             }
@@ -82,9 +83,9 @@ public struct UpdatesDetailView: View {
                                 .foregroundColor(MaczyDesignTokens.statusGreen)
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Maczy is up to date")
+                                Text(l10n.text("Maczy is up to date", id: "Maczy sudah versi terbaru"))
                                     .font(.system(size: 13, weight: .semibold))
-                                Text("Version \(ver) is currently the newest available release.")
+                                Text(l10n.text("Version \(ver) is currently the newest available release.", id: "Versi \(ver) saat ini adalah rilis terbaru yang tersedia."))
                                     .font(.system(size: 11))
                                     .foregroundColor(.secondary)
                             }
@@ -169,7 +170,7 @@ public struct UpdatesDetailView: View {
 
                 // Release Channel Selection
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Release Channel")
+                    Text(l10n.text("Release Channel", id: "Kanal Rilis"))
                         .font(.system(size: 12, weight: .semibold))
 
                     HStack(spacing: 10) {
@@ -182,9 +183,9 @@ public struct UpdatesDetailView: View {
                 // Automatic Background Updates Toggle
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Automatically Check for Updates")
+                        Text(l10n.text("Automatically Check for Updates", id: "Periksa Pembaruan Secara Otomatis"))
                             .font(.system(size: 12, weight: .semibold))
-                        Text("Periodically query the configured channel feed in the background.")
+                        Text(l10n.text("Periodically query the configured channel feed in the background.", id: "Memeriksa feed kanal yang dipilih secara berkala di latar belakang."))
                             .font(.system(size: 11))
                             .foregroundColor(.secondary)
                     }
@@ -205,11 +206,14 @@ public struct UpdatesDetailView: View {
                         Image(systemName: "key.horizontal.fill")
                             .font(.system(size: 12))
                             .foregroundColor(MaczyDesignTokens.brandPurple)
-                        Text("Cryptographic Security Policy")
+                        Text(l10n.text("Cryptographic Security Policy", id: "Kebijakan Keamanan Kriptografi"))
                             .font(.system(size: 12, weight: .semibold))
                     }
 
-                    Text("All Maczy updates require an Ed25519 (EdDSA) public key signature embedded directly within the appcast XML. Community and release builds enforce signature validation on the binary payload before opening or executing, preventing tampering and rogue CDN delivery.")
+                    Text(l10n.text(
+                        "All Maczy updates require an Ed25519 (EdDSA) public key signature embedded directly within the appcast XML. Community and release builds enforce signature validation on the binary payload before opening or executing, preventing tampering and rogue CDN delivery.",
+                        id: "Semua pembaruan Maczy memerlukan tanda tangan kunci publik Ed25519 (EdDSA) yang tertanam di appcast XML. Validasi tanda tangan dijalankan pada payload biner sebelum dibuka untuk mencegah modifikasi tidak sah."
+                    ))
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                         .lineSpacing(3)
@@ -229,7 +233,7 @@ public struct UpdatesDetailView: View {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.triangle.2.circlepath")
                     .font(.system(size: 11))
-                Text("Check Now")
+                Text(l10n.text("Check Now", id: "Periksa Sekarang"))
                     .font(.system(size: 12, weight: .semibold))
             }
             .padding(.horizontal, 10)

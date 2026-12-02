@@ -6,6 +6,7 @@ import SwiftUI
 /// - Distinctive Maczy branding and design tokens.
 public struct DashboardView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject private var l10n = LocalizationManager.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @MainActor
@@ -39,13 +40,15 @@ public struct DashboardView: View {
                 // Top Header Toolbar
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(appState.selectedTab.displayName)
+                        Text(appState.selectedTab.localizedDisplayName)
                             .font(.system(size: 22, weight: .bold, design: .rounded))
                         Text(toolbarSubtitle(for: appState.selectedTab))
                             .font(.system(size: 12))
                             .foregroundColor(.secondary)
                     }
                     Spacer()
+
+                    LanguageSwitcherPill(compact: true)
 
                     // Command Search Trigger
                     Button {
@@ -54,7 +57,7 @@ public struct DashboardView: View {
                         HStack(spacing: 6) {
                             Image(systemName: "magnifyingglass")
                                 .font(.system(size: 11))
-                            Text("Search actions")
+                            Text(l10n.text("Search actions", id: "Cari aksi"))
                                 .font(.system(size: 11))
                             Text("⌘K")
                                 .font(.system(size: 9, design: .monospaced))
@@ -125,19 +128,20 @@ public struct DashboardView: View {
     private func toolbarSubtitle(for tab: DashboardTab) -> String {
         switch tab {
         case .overview:
-            return "System readiness, module overview, and recent events."
+            return l10n.text("System readiness, module overview, and recent events.", id: "Kesiapan sistem, ringkasan modul, dan aktivitas terbaru.")
         case .module(let m):
-            return m.summary
+            return m.localizedSummary
         case .permissions:
-            return "Local system permission audit and privacy policy."
+            return l10n.text("Local system permission audit and privacy policy.", id: "Audit izin sistem lokal dan kebijakan privasi.")
         case .settings:
-            return "Configure all Maczy surfaces on this Mac."
+            return l10n.text("Configure all Maczy surfaces on this Mac.", id: "Atur bahasa dan preferensi Maczy di Mac ini.")
         }
     }
 }
 
 struct SidebarView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject private var l10n = LocalizationManager.shared
 
     var body: some View {
         VStack(spacing: 0) {
@@ -180,7 +184,7 @@ struct SidebarView: View {
                 VStack(spacing: 3) {
                     // Overview Nav Item
                     SidebarNavItem(
-                        title: "Overview",
+                        title: l10n.text("Overview", id: "Ringkasan"),
                         icon: "square.grid.2x2.fill",
                         isSelected: appState.selectedTab == .overview,
                         isExpanded: appState.isSidebarExpanded,
@@ -196,7 +200,7 @@ struct SidebarView: View {
                     // Navigation Items for all 7 modules
                     ForEach(MaczyModuleId.allCases) { module in
                         SidebarNavItem(
-                            title: module.displayName,
+                            title: module.localizedDisplayName,
                             icon: module.iconName,
                             isSelected: appState.selectedTab == .module(module),
                             isExpanded: appState.isSidebarExpanded,
@@ -217,7 +221,7 @@ struct SidebarView: View {
             // Bottom Settings & Permissions
             VStack(spacing: 3) {
                 SidebarNavItem(
-                    title: "Permissions",
+                    title: l10n.text("Permissions", id: "Izin"),
                     icon: "hand.raised.fill",
                     isSelected: appState.selectedTab == .permissions,
                     isExpanded: appState.isSidebarExpanded,
@@ -227,7 +231,7 @@ struct SidebarView: View {
                 }
 
                 SidebarNavItem(
-                    title: "Settings",
+                    title: l10n.text("Settings", id: "Pengaturan"),
                     icon: "gearshape.fill",
                     isSelected: appState.selectedTab == .settings,
                     isExpanded: appState.isSidebarExpanded,

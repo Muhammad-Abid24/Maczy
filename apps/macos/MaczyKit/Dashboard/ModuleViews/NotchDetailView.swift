@@ -6,6 +6,7 @@ public struct NotchDetailView: View {
     @ObservedObject var mediaCoordinator: MediaHUDCoordinator = .shared
     @ObservedObject var systemHUD: SystemHUDCoordinator = .shared
     @ObservedObject var liveCoordinator: LiveActivityCoordinator = .shared
+    @ObservedObject private var l10n = LocalizationManager.shared
 
     @State private var dimensionTab: NotchDisplayMode = .alwaysPhysical
 
@@ -22,9 +23,9 @@ public struct NotchDetailView: View {
             // Header
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Dynamic Notch")
+                    Text(MaczyModuleId.dynamicNotch.localizedDisplayName)
                         .font(.system(size: 20, weight: .bold))
-                    Text("Contextual live activities, media HUD, volume/brightness toasts, and virtual fallback")
+                    Text(l10n.text("Contextual live activities, media HUD, volume/brightness toasts, and virtual fallback", id: "Aktivitas langsung kontekstual, HUD media, notifikasi volume/kecerahan, dan fallback virtual"))
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                 }
@@ -50,7 +51,7 @@ public struct NotchDetailView: View {
                         Text(profile.screenName)
                             .font(.system(size: 15, weight: .semibold))
                         HStack(spacing: 6) {
-                            Text(profile.hasPhysicalNotch ? "Physical Camera Notch" : "Virtual Island Fallback")
+                            Text(profile.hasPhysicalNotch ? l10n.text("Physical Camera Notch", id: "Notch Kamera Fisik") : l10n.text("Virtual Island Fallback", id: "Fallback Virtual Island"))
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundColor(profile.hasPhysicalNotch ? MaczyDesignTokens.statusGreen : MaczyDesignTokens.statusBlue)
 
@@ -69,9 +70,9 @@ public struct NotchDetailView: View {
                 Divider()
 
                 HStack(spacing: 16) {
-                    ProfileMetric(label: "Notch Width", value: "\(Int(profile.notchRect.width)) pt")
-                    ProfileMetric(label: "Notch Height", value: "\(Int(profile.notchRect.height)) pt")
-                    ProfileMetric(label: "Expanded Size", value: "\(Int(profile.expandedSize.width))×\(Int(profile.expandedSize.height)) pt")
+                    ProfileMetric(label: l10n.text("Notch Width", id: "Lebar Notch"), value: "\(Int(profile.notchRect.width)) pt")
+                    ProfileMetric(label: l10n.text("Notch Height", id: "Tinggi Notch"), value: "\(Int(profile.notchRect.height)) pt")
+                    ProfileMetric(label: l10n.text("Expanded Size", id: "Ukuran Diperluas"), value: "\(Int(profile.expandedSize.width))×\(Int(profile.expandedSize.height)) pt")
                 }
             }
             .padding(16)

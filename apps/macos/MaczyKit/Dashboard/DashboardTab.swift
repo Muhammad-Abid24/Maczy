@@ -25,6 +25,16 @@ public enum DashboardTab: Hashable, Identifiable, Sendable {
         }
     }
 
+    @MainActor
+    public var localizedDisplayName: String {
+        switch self {
+        case .overview: return L10n.t("Overview", id: "Ringkasan")
+        case .module(let m): return m.localizedDisplayName
+        case .permissions: return L10n.t("Permissions", id: "Izin")
+        case .settings: return L10n.t("Settings", id: "Pengaturan")
+        }
+    }
+
     public var iconName: String {
         switch self {
         case .overview: return "square.grid.2x2.fill"

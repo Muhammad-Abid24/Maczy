@@ -14,6 +14,15 @@ public enum CleanerSectionTab: String, CaseIterable, Identifiable {
         case .optimize: return "gauge.with.needle"
         }
     }
+
+    @MainActor
+    public var localizedTitle: String {
+        switch self {
+        case .cleaner: return L10n.t("Cleaner", id: "Pembersih")
+        case .uninstall: return L10n.t("Uninstall", id: "Copot")
+        case .optimize: return L10n.t("Optimize", id: "Optimalkan")
+        }
+    }
 }
 
 public struct CleanerDetailView: View {
@@ -21,6 +30,7 @@ public struct CleanerDetailView: View {
     @ObservedObject private var cleanerManager: CleanerManager
     @ObservedObject private var uninstallManager: UninstallManager
     @ObservedObject private var optimizerManager: OptimizerManager
+    @ObservedObject private var l10n = LocalizationManager.shared
     @State private var selectedTab: CleanerSectionTab = .cleaner
 
     // Cleanup confirmation state (MZ-029)
@@ -55,7 +65,7 @@ public struct CleanerDetailView: View {
                         HStack(spacing: 6) {
                             Image(systemName: tab.icon)
                                 .font(.system(size: 11))
-                            Text(tab.rawValue)
+                            Text(tab.localizedTitle)
                                 .font(.system(size: 12, weight: selectedTab == tab ? .bold : .medium))
                         }
                         .padding(.horizontal, 14)
@@ -485,10 +495,10 @@ public struct CleanerDetailView: View {
                     .foregroundColor(MaczyDesignTokens.statusRed)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Smart Application Uninstaller")
+                    Text(l10n.text("Smart Application Uninstaller", id: "Pencopot Aplikasi Cerdas"))
                         .font(.system(size: 18, weight: .bold))
 
-                    Text("Identifies application bundles and associated leftovers for safe removal to Trash")
+                    Text(l10n.text("Identifies application bundles and associated leftovers for safe removal to Trash", id: "Mengidentifikasi bundle aplikasi beserta sisa file terkait untuk dipindahkan dengan aman ke Sampah"))
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                 }
@@ -500,7 +510,7 @@ public struct CleanerDetailView: View {
                 }) {
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.triangle.2.circlepath")
-                        Text("Refresh Apps")
+                        Text(l10n.text("Refresh Apps", id: "Segarkan Aplikasi"))
                     }
                     .font(.system(size: 11, weight: .semibold))
                     .padding(.horizontal, 10)
@@ -515,7 +525,7 @@ public struct CleanerDetailView: View {
                     Image(systemName: "magnifyingglass")
                         .foregroundColor(.secondary)
                         .font(.system(size: 11))
-                    TextField("Search applications...", text: Binding(
+                    TextField(l10n.text("Search applications...", id: "Cari aplikasi..."), text: Binding(
                         get: { uninstallManager.searchQuery },
                         set: { uninstallManager.searchQuery = $0 }
                     ))
@@ -526,7 +536,7 @@ public struct CleanerDetailView: View {
                 .background(Color(NSColor.controlBackgroundColor).opacity(0.8))
                 .cornerRadius(6)
 
-                Picker("Sort", selection: Binding(
+                Picker(l10n.text("Sort", id: "Urutkan"), selection: Binding(
                     get: { uninstallManager.sortBy },
                     set: { uninstallManager.sortBy = $0 }
                 )) {
@@ -542,20 +552,20 @@ public struct CleanerDetailView: View {
             HStack(alignment: .top, spacing: 14) {
                 // Left Column: Installed Apps List
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Installed Applications (\(uninstallManager.filteredApps.count))")
+                    Text(l10n.text("Installed Applications (\(uninstallManager.filteredApps.count))", id: "Aplikasi Terpasang (\(uninstallManager.filteredApps.count))"))
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundColor(.secondary)
 
                     if uninstallManager.isScanningApps {
                         HStack {
                             Spacer()
-                            ProgressView("Scanning Applications...")
+                            ProgressView(l10n.text("Scanning Applications...", id: "Memindai Aplikasi..."))
                                 .controlSize(.small)
                             Spacer()
                         }
                         .padding(.vertical, 40)
                     } else if uninstallManager.filteredApps.isEmpty {
-                        Text("No applications found.")
+                        Text(l10n.text("No applications found.", id: "Tidak ada aplikasi ditemukan."))
                             .font(.system(size: 11))
                             .foregroundColor(.secondary)
                             .padding(.vertical, 20)
@@ -581,7 +591,7 @@ public struct CleanerDetailView: View {
                             Image(systemName: "hand.tap")
                                 .font(.system(size: 24))
                                 .foregroundColor(.secondary)
-                            Text("Select an application from the left to analyze leftovers.")
+                            Text(l10n.text("Select an application from the left to analyze leftovers.", id: "Pilih aplikasi di sebelah kiri untuk menganalisis sisa file."))
                                 .font(.system(size: 12))
                                 .foregroundColor(.secondary)
                         }

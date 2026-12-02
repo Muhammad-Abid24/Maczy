@@ -6,6 +6,7 @@ final class MaczyAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         Task { @MainActor in
             _ = NotchCoordinator.shared
+            CaptureShortcutManager.shared.registerAllHotkeys()
         }
     }
 }

@@ -27,6 +27,7 @@ public enum CaptureSubTab: String, CaseIterable, Identifiable {
 public struct CaptureDetailView: View {
     @ObservedObject var appState: AppState
     @ObservedObject private var l10n = LocalizationManager.shared
+    @ObservedObject private var shortcutManager: CaptureShortcutManager = .shared
 
     @State private var activeTab: CaptureSubTab = .capture
 
@@ -99,6 +100,9 @@ public struct CaptureDetailView: View {
             case .recording:
                 recordingSectionView
             }
+
+            // MARK: - Global Keyboard Shortcuts Configuration
+            CaptureShortcutsCard(shortcutManager: shortcutManager)
         }
         .padding(18)
         .background(Color(NSColor.controlBackgroundColor).opacity(0.6))
@@ -198,12 +202,12 @@ public struct CaptureDetailView: View {
                 Spacer()
 
                 HStack(spacing: 6) {
-                    Text("Quick shortcuts:")
+                    Text(l10n.text("Quick shortcuts:", id: "Pintasan cepat:"))
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
-                    ShortcutBadge(text: "⌘⇧1 Area")
-                    ShortcutBadge(text: "⌘⇧2 Window")
-                    ShortcutBadge(text: "⌘⇧3 Full")
+                    ShortcutBadge(text: "\(shortcutManager.displayString(for: .captureArea)) " + l10n.text("Area", id: "Area"))
+                    ShortcutBadge(text: "\(shortcutManager.displayString(for: .captureWindow)) " + l10n.text("Window", id: "Jendela"))
+                    ShortcutBadge(text: "\(shortcutManager.displayString(for: .captureFullscreen)) " + l10n.text("Full", id: "Penuh"))
                 }
             }
 
@@ -720,5 +724,140 @@ struct MicrophoneLivePreviewView: View {
             RoundedRectangle(cornerRadius: 8)
                 .stroke(MaczyDesignTokens.brandPurple.opacity(0.25), lineWidth: 1)
         )
+    }
+}
+
+/// Interactive global keyboard shortcut configuration card for Capture & Recording.
+private struct CaptureShortcutsCard: View {
+    @ObservedObject var shortcutManager: CaptureShortcutManager
+    @ObservedObject private var l10n = LocalizationManager.shared
+
+    @State private var recordingAction: CaptureShortcutAction? = nil
+    @State private var eventMonitor: Any? = nil
+    @State private var validationHint: String? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Image(systemName: "keyboard")
+                    .foregroundColor(MaczyDesignTokens.brandPurple)
+                    .font(.system(size: 13))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(l10n.text("Keyboard Shortcuts", id: "Pintasan Keyboard"))
+                        .font(.system(size: 12, weight: .semibold))
+                    Text(l10n.text("Click a shortcut to record a new key combination (requires ⌘, ⌥, or ⌃).", id: "Klik pintasan untuk merekam kombinasi tombol baru (wajib pakai ⌘, ⌥, atau ⌃)."))
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary)
+                }
+                Spacer()
+                Button(l10n.text("Reset Defaults", id: "Reset Default")) {
+                    stopRecording()
+                    shortcutManager.resetToDefaults()
+                    validationHint = nil
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+            }
+
+            VStack(spacing: 6) {
+                ForEach(CaptureShortcutAction.allCases) { action in
+                    let isRecording = (recordingAction == action)
+                    HStack(spacing: 10) {
+                        Image(systemName: action.iconName)
+                            .font(.system(size: 12))
+                            .foregroundColor(MaczyDesignTokens.brandPurple)
+                            .frame(width: 18)
+
+                        Text(action.localizedTitle)
+                            .font(.system(size: 11, weight: .medium))
+
+                        Spacer()
+
+                        Button {
+                            if isRecording {
+                                stopRecording()
+                            } else {
+                                startRecording(for: action)
+                            }
+                        } label: {
+                            HStack(spacing: 5) {
+                                if isRecording {
+                                    Circle()
+                                        .fill(MaczyDesignTokens.brandPurple)
+                                        .frame(width: 6, height: 6)
+                                    Text(l10n.text("Press shortcut (Esc to cancel)", id: "Tekan tombol (Esc batal)"))
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundColor(MaczyDesignTokens.brandPurple)
+                                } else {
+                                    Text(shortcutManager.displayString(for: action))
+                                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                        .foregroundColor(.primary)
+                                }
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(isRecording ? MaczyDesignTokens.brandPurple.opacity(0.14) : Color(NSColor.windowBackgroundColor))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .stroke(isRecording ? MaczyDesignTokens.brandPurple : Color.primary.opacity(0.12), lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Color(NSColor.controlBackgroundColor).opacity(0.45))
+                    .cornerRadius(6)
+                }
+            }
+
+            if let hint = validationHint {
+                Text(hint)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(MaczyDesignTokens.statusOrange)
+            }
+        }
+        .padding(12)
+        .background(Color(NSColor.controlBackgroundColor).opacity(0.8))
+        .cornerRadius(8)
+        .onDisappear {
+            stopRecording()
+        }
+    }
+
+    private func startRecording(for action: CaptureShortcutAction) {
+        stopRecording()
+        validationHint = nil
+        recordingAction = action
+
+        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            // Escape cancels shortcut recording
+            if event.keyCode == 53 {
+                stopRecording()
+                return nil
+            }
+            if let shortcut = KeyShortcut(event: event) {
+                shortcutManager.setShortcut(shortcut, for: action)
+                validationHint = nil
+                stopRecording()
+            } else {
+                validationHint = l10n.text(
+                    "Include at least Command (⌘), Option (⌥), or Control (⌃) with a key.",
+                    id: "Sertakan minimal tombol Command (⌘), Option (⌥), atau Control (⌃)."
+                )
+            }
+            return nil
+        }
+    }
+
+    private func stopRecording() {
+        if let monitor = eventMonitor {
+            NSEvent.removeMonitor(monitor)
+            eventMonitor = nil
+        }
+        recordingAction = nil
     }
 }

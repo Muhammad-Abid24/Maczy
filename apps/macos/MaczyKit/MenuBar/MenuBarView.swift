@@ -6,6 +6,7 @@ public struct MenuBarView: View {
     @ObservedObject var appState: AppState
     @StateObject private var viewModel = MenuBarViewModel()
     @ObservedObject private var l10n = LocalizationManager.shared
+    @ObservedObject private var shortcutManager: CaptureShortcutManager = .shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @MainActor
@@ -83,7 +84,7 @@ public struct MenuBarView: View {
                         HStack(spacing: 6) {
                             MenuBarButton(
                                 title: l10n.text("Area", id: "Area"),
-                                shortcut: "⌘⇧1",
+                                shortcut: shortcutManager.displayString(for: .captureArea),
                                 accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarBtnCaptureArea,
                                 accessibilityHint: "Capture selected area of screen"
                             ) {
@@ -92,7 +93,7 @@ public struct MenuBarView: View {
                             }
                             MenuBarButton(
                                 title: l10n.text("Window", id: "Jendela"),
-                                shortcut: "⌘⇧2",
+                                shortcut: shortcutManager.displayString(for: .captureWindow),
                                 accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarBtnCaptureWindow,
                                 accessibilityHint: "Capture selected window"
                             ) {
@@ -101,7 +102,7 @@ public struct MenuBarView: View {
                             }
                             MenuBarButton(
                                 title: l10n.text("Full", id: "Penuh"),
-                                shortcut: "⌘⇧3",
+                                shortcut: shortcutManager.displayString(for: .captureFullscreen),
                                 accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarBtnCaptureFullscreen,
                                 accessibilityHint: "Capture entire screen"
                             ) {
@@ -110,7 +111,7 @@ public struct MenuBarView: View {
                             }
                             MenuBarButton(
                                 title: l10n.text("Record", id: "Rekam"),
-                                shortcut: "⌘⇧R",
+                                shortcut: shortcutManager.displayString(for: .toggleRecording),
                                 accessibilityIdentifier: MaczyAccessibilityIdentifier.menuBarBtnCaptureRecord,
                                 accessibilityHint: "Start or stop screen recording"
                             ) {
